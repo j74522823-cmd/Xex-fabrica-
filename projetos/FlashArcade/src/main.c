@@ -1,7 +1,7 @@
 /* FlashArcade menu draft. SWF importing/playing is not wired yet. */
 #include <stdint.h>
 #include <string.h>
-#include "flasharcade_shaders.h"
+#include "FlashArcade_shaders.h"
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
