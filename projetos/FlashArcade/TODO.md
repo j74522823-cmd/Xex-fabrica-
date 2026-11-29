@@ -1,7 +1,7 @@
-# Roadmap
-1. Confirm NXDK toolchain and create a buildable Xbox 360 target.
-2. Replace placeholder cards with a bitmap font and real cover images.
-3. Scan game folders and read metadata.
-4. Add game launch abstraction (currently a stub).
-5. Evaluate Flash runtimes and feasibility of a 360 port.
-6. Implement save-data support only after a runtime exists.
+# FlashArcade roadmap
+1. Build this first-stage title with xsdk and verify it produces a XEX.
+2. Boot it on the RGH and confirm the display/controller loop.
+3. Add readable menu text and JPEG cover rendering.
+4. Load library entries from folders and metadata (ID-to-cover mapping).
+5. Add a game-launch interface.
+6. Investigate a Flash runtime/port; playback remains the difficult unknown.
