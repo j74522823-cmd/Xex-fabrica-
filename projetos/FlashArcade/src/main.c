@@ -11,7 +11,8 @@
 enum{NBUF=2,STRIDE=24,MAXV=12000,TIMEOUT=5000};
 typedef struct{float x,y,r,g,b,a;}V;
 static V v[MAXV];static uint32_t n,w,h;static int choice=0,settings=0,stick=0;
-static const char*msg="MENU READY";\nstatic int configChoice=0;
+static const char*msg="MENU READY";
+static int configChoice=0;
 static const XsdkVertexElement layout[]={{.usage=XSDK_USAGE_POSITION,.format=XSDK_VERTEX_FLOAT2,.offset_bytes=0},{.usage=XSDK_USAGE_COLOR,.format=XSDK_VERTEX_FLOAT4,.offset_bytes=8}};
 static const uint8_t f[36][7]={{14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31},{14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,6,1,17,14},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}};
 static void R(float px,float py,float pw,float ph,uint32_t c){if(n>MAXV-6)return;float x=px*2/w-1,xx=(px+pw)*2/w-1,y=1-py*2/h,yy=1-(py+ph)*2/h;float a=((c>>16)&255)/255.f,b=((c>>8)&255)/255.f,d=(c&255)/255.f;V q[6]={{x,y,a,b,d,1},{xx,y,a,b,d,1},{xx,yy,a,b,d,1},{x,y,a,b,d,1},{xx,yy,a,b,d,1},{x,yy,a,b,d,1}};memcpy(v+n,q,sizeof q);n+=6;}
