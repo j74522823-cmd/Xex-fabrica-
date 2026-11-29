@@ -1,27 +1,21 @@
-# FlashArcade — Xbox 360 RGH
+# FlashArcade — prototype for XEX Fábrica
 
-This branch now contains a native Xbox 360 title scaffold using **xsdk** (an open-source Xbox 360 SDK/toolchain). It is a first boot/display/controller test, not a Flash runtime and not yet a tested XEX.
+Native Xbox 360 title prototype, built by the repository's existing `.github/workflows/xex.yml` factory.
 
-## Current prototype
-- Controller D-pad cycles three placeholder entries.
-- A logs a launch request; no game playback is implemented.
-- Back exits.
-- Display clears to a different color for each selected entry.
-- Game IDs are 0001, 0002, 0003 as the basis for future cover mapping.
+## Prototype controls
+- D-pad: switch placeholder entries (IDs 0001–0003)
+- A: log a launch request (game playback is not integrated yet)
+- Back: exit to dashboard
 
-## Build (Linux/WSL PC)
-Install/build xsdk as described in https://github.com/xenosworks/xsdk and its Getting Started guide. Configure this project with xsdk's CMake toolchain and build:
-```sh
-cmake -S projetos/FlashArcade -B build-flasharcade -DCMAKE_TOOLCHAIN_FILE=/path/to/xsdk/cmake/xsdk.cmake
-cmake --build build-flasharcade
-```
-Replace the toolchain path with your xsdk checkout's actual path. This requires the SDK and its CMake helpers.
+Each entry changes the screen's clear color. The source is based on the xsdk upstream `samples/template` API, with button-edge handling.
+
+## Build through the XEX Fábrica
+Push/commit changes under `projetos/**` on a branch with the factory workflow. GitHub Actions builds all project folders. The workflow publishes the latest build and `log.txt` to the GitHub Release named `ultimo-xex`. Check the log to see whether FlashArcade compiled; the release is not proof of a hardware test.
 
 ## Status
-- [x] Native Xbox 360 source scaffold and build definition
-- [x] D-pad selection / Back exit / placeholder A action
-- [ ] Compile and verify XEX output with xsdk
-- [ ] Run on RGH console (must be tested on hardware)
-- [ ] Add visible UI text and cover art
-- [ ] Scan game folders and metadata
-- [ ] Flash player/runtime investigation and integration
+- [x] Source corrected to the xsdk template API
+- [x] CMake project configured for the factory's xsdk toolchain
+- [ ] CI compile confirmed and XEX artifact retrieved
+- [ ] Hardware launch tested on RGH
+- [ ] On-screen library UI and JPG cover mapping
+- [ ] Flash runtime/player integrated
