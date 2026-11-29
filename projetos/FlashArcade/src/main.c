@@ -13,7 +13,7 @@ enum { SPLASH_MS=1000, BUFFERS=2, SWAP_INTERVAL=1, BEGIN_TIMEOUT_MS=5000 };
 static const uint32_t game_ids[] = { 1, 2, 3 };
 static const uint32_t colours[] = { 0xFF183060, 0xFF603018, 0xFF184830 };
 static const char *names[] = { "Papas Pizzeria", "Garfield", "Flash collection" };
-static int selected=0;
+static int selected=0;\nstatic uint16_t previous_buttons=0;
 
 static void run(uint32_t width, uint32_t height) {
     (void)width; (void)height;
@@ -26,11 +26,11 @@ static void run(uint32_t width, uint32_t height) {
                 selected=(selected+1)%3;
                 xsdk_log_write("FlashArcade: selected ID %04u - %s", (unsigned)game_ids[selected], names[selected]);
             }
-            if (b & (INPUT_GAMEPAD_DPAD_LEFT|INPUT_GAMEPAD_DPAD_UP)) {
+            if (pressed & (INPUT_GAMEPAD_DPAD_LEFT|INPUT_GAMEPAD_DPAD_UP)) {
                 selected=(selected+2)%3;
                 xsdk_log_write("FlashArcade: selected ID %04u - %s", (unsigned)game_ids[selected], names[selected]);
             }
-            if (b & INPUT_GAMEPAD_A)
+            if (pressed & INPUT_GAMEPAD_A)
                 xsdk_log_write("FlashArcade: launch requested for ID %04u (player not integrated)", (unsigned)game_ids[selected]);
         }
         uint32_t address;
