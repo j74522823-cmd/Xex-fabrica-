@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.25)
+project(FlashArcade C)
+add_executable(FlashArcade src/main.c)
+set_target_properties(FlashArcade PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
+target_compile_options(FlashArcade PRIVATE -Wall -Wextra -Werror)
+xsdk_add_xex(FlashArcade)
