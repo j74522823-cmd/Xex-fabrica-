@@ -1,89 +1,25 @@
-/* FlashArcade first native Xbox 360 XEX test.
- * Uses the same xsdk APIs as the upstream working template.
- * This is a launcher prototype only: no SWF runtime is integrated yet.
- */
+/* FlashArcade menu draft. SWF importing/playing is not wired yet. */
 #include <stdint.h>
+#include <string.h>
+#include "flasharcade_shaders.h"
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
 #include "xsdk/present.h"
+#include "xsdk/shader.h"
 #include "xsdk/splash.h"
-
-enum {
-    SPLASH_MS = 1200,
-    BUFFERS = 2,
-    SWAP_INTERVAL = 1,
-    BEGIN_TIMEOUT_MS = 5000
-};
-
-static const uint32_t ids[] = { 1, 2, 3 };
-static const uint32_t colours[] = { 0xFF183060, 0xFF603018, 0xFF184830 };
-static const char *names[] = { "Papa's Pizzeria", "Garfield", "Flash collection" };
-static int selected = 0;
-
-static void run(uint32_t width, uint32_t height) {
-    uint16_t previous = 0;
-    for (;;) {
-        INPUT_STATE input = { 0 };
-        if (XamInputGetState(0, 0, &input) == ERROR_SUCCESS) {
-            const uint16_t buttons = input.gamepad.buttons;
-            const uint16_t pressed = buttons & (uint16_t)~previous;
-            previous = buttons;
-
-            if (pressed & INPUT_GAMEPAD_BACK)
-                return;
-            if (pressed & (INPUT_GAMEPAD_DPAD_RIGHT | INPUT_GAMEPAD_DPAD_DOWN)) {
-                selected = (selected + 1) % 3;
-                xsdk_log_write("FlashArcade: selected ID %04u - %s",
-                    (unsigned)ids[selected], names[selected]);
-            }
-            if (pressed & (INPUT_GAMEPAD_DPAD_LEFT | INPUT_GAMEPAD_DPAD_UP)) {
-                selected = (selected + 2) % 3;
-                xsdk_log_write("FlashArcade: selected ID %04u - %s",
-                    (unsigned)ids[selected], names[selected]);
-            }
-            if (pressed & INPUT_GAMEPAD_A) {
-                xsdk_log_write("FlashArcade: launch requested ID %04u (%s); SWF runtime not yet linked",
-                    (unsigned)ids[selected], names[selected]);
-            }
-        } else {
-            previous = 0;
-        }
-
-        uint32_t address = 0;
-        const NTSTATUS status = xsdk_present_begin(&address, BEGIN_TIMEOUT_MS);
-        if (!NT_SUCCESS(status)) {
-            xsdk_log_write("FlashArcade: xsdk_present_begin failed 0x%08X", (unsigned)status);
-            return;
-        }
-        xsdk_gpu_resolve(address, width, height, colours[selected]);
-        xsdk_present_end();
-    }
-}
-
-int main(void) {
-    xsdk_log_write("FlashArcade: boot; D-pad selects, A launches stub, Back exits");
-    const NTSTATUS splash = xsdk_splash_show(SPLASH_MS);
-    if (!NT_SUCCESS(splash))
-        xsdk_log_write("FlashArcade: splash failed 0x%08X", (unsigned)splash);
-
-    NTSTATUS status = xsdk_gpu_open();
-    if (!NT_SUCCESS(status)) {
-        xsdk_log_write("FlashArcade: GPU init failed 0x%08X", (unsigned)status);
-        return 1;
-    }
-
-    uint32_t width = 0, height = 0;
-    status = xsdk_present_open(XSDK_DISPLAY_720P, BUFFERS, SWAP_INTERVAL, &width, &height);
-    if (!NT_SUCCESS(status)) {
-        xsdk_log_write("FlashArcade: display init failed 0x%08X", (unsigned)status);
-        (void)xsdk_gpu_close();
-        return 1;
-    }
-    xsdk_log_write("FlashArcade: display ready %ux%u", (unsigned)width, (unsigned)height);
-    run(width, height);
-    xsdk_present_close();
-    status = xsdk_gpu_close();
-    xsdk_log_write("FlashArcade: exit; GPU close status 0x%08X", (unsigned)status);
-    return 0;
-}
+enum{NBUF=2,STRIDE=24,MAXV=12000,TIMEOUT=5000};
+typedef struct{float x,y,r,g,b,a;}V;
+static V v[MAXV];static uint32_t n,w,h;static int choice=0,settings=0,stick=0;
+static const char*msg="MENU READY";
+static const XsdkVertexElement layout[]={{.usage=XSDK_USAGE_POSITION,.format=XSDK_VERTEX_FLOAT2,.offset_bytes=0},{.usage=XSDK_USAGE_COLOR,.format=XSDK_VERTEX_FLOAT4,.offset_bytes=8}};
+static const uint8_t f[36][7]={{14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31},{14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,6,1,17,14},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}};
+static void R(float px,float py,float pw,float ph,uint32_t c){if(n>MAXV-6)return;float x=px*2/w-1,xx=(px+pw)*2/w-1,y=1-py*2/h,yy=1-(py+ph)*2/h;float a=((c>>16)&255)/255.f,b=((c>>8)&255)/255.f,d=(c&255)/255.f;V q[6]={{x,y,a,b,d,1},{xx,y,a,b,d,1},{xx,yy,a,b,d,1},{x,y,a,b,d,1},{xx,yy,a,b,d,1},{x,yy,a,b,d,1}};memcpy(v+n,q,sizeof q);n+=6;}
+static void T(float x,float y,const char*s,uint32_t c,float z){for(;*s;s++){char k=*s;if(k>='a'&&k<='z')k-=32;int j=k>='A'&&k<='Z'?k-'A':k>='0'&&k<='9'?26+k-'0':-1;if(j>=0)for(int a=0;a<7;a++)for(int b=0;b<5;b++)if(f[j][a]&(1<<(4-b)))R(x+b*z,y+a*z,z,z,c);else{}x+=6*z;}}
+static void frame(uint32_t addr,XsdkShader*vs,XsdkShader*ps,volatile uint32_t*mem){n=0;R(0,0,w,h,0x08080B);R(w*.52f,0,w*.48f,h,0x17090B);R(w*.07f,h*.15f,w*.48f,3,0x60150B);R(w*.12f,h*.25f,w*.36f,2,0x35100A);R(w*.08f,h*.77f,w*.55f,3,0x7A1A0B);R(w*.64f,h*.13f,w*.24f,h*.11f,0xD93612);R(w*.67f,h*.24f,w*.19f,h*.07f,0xA8250C);R(w*.57f,h*.31f,w*.13f,h*.18f,0xA8250C);R(w*.48f,h*.50f,w*.26f,h*.12f,0xE34516);R(w*.57f,h*.62f,w*.3f,h*.09f,0xB82C10);
+R(w*.055f,h*.10f,w*.43f,h*.78f,0x20232B);R(w*.065f,h*.115f,w*.41f,h*.75f,0x10141D);T(w*.09f,h*.17f,"FLASHARCADE",0xFF5A1E,5);T(w*.09f,h*.26f,"SWF LIBRARY",0xFFD5C0,2.2f);
+if(!settings){const char*names[]={"ADD SWF ARCHIVE","LOAD SWF GAME","CONTROLS"};for(int i=0;i<3;i++){float yy=h*.36f+i*h*.13f;R(w*.08f,yy,w*.38f,h*.095f,i==choice?0x79260F:0x262B36);if(i==choice)R(w*.08f,yy,5,h*.095f,0xFF4E19);T(w*.10f,yy+h*.03f,names[i],i==choice?0xFFF0D8:0x9CA8B8,2.2f);}T(w*.09f,h*.77f,"A SELECT BACK EXIT",0xFFB8C4,2);T(w*.09f,h*.84f,msg,0xFF8C60,1.7f);}
+else{T(w*.09f,h*.36f,"MOUSE ANALOG",0xFFD5C0,2.5f);R(w*.08f,h*.43f,w*.38f,h*.10f,0x79260F);T(w*.10f,h*.46f,stick?"RIGHT STICK":"LEFT STICK",0xFFF0D8,2.5f);T(w*.09f,h*.60f,"A CHANGE",0xFFB8C4,2);T(w*.09f,h*.67f,"B BACK",0xFFB8C4,2);T(w*.09f,h*.80f,"NOT CONNECTED YET",0xFF8C60,1.7f);}
+xsdk_gpu_set_target(w,h);xsdk_gpu_set_shaders(vs,ps);xsdk_built_shader_set_literals(&flasharcade_vert);xsdk_built_shader_set_literals(&flasharcade_frag);const uint32_t*p=(const uint32_t*)v;for(uint32_t i=0;i<n*6;i++)mem[i]=p[i];xsdk_gpu_invalidate(xsdk_gpu_address(mem),n*STRIDE);xsdk_gpu_set_vertices(0,xsdk_gpu_address(mem),STRIDE);xsdk_gpu_draw(XSDK_PRIMITIVE_TRIANGLE_LIST,n);xsdk_gpu_resolve(addr,w,h,0xFF08080B);}
+static void run(XsdkShader*vs,XsdkShader*ps,volatile uint32_t*mem){uint16_t old=0;for(;;){INPUT_STATE in={0};if(XamInputGetState(0,0,&in)==ERROR_SUCCESS){uint16_t b=in.gamepad.buttons,p=b&~old;old=b;if(p&INPUT_GAMEPAD_BACK)return;if(settings){if(p&INPUT_GAMEPAD_B){settings=0;msg="MENU READY";}if(p&INPUT_GAMEPAD_A){stick^=1;msg=stick?"RIGHT STICK SET":"LEFT STICK SET";}}else{if(p&(INPUT_GAMEPAD_DPAD_DOWN|INPUT_GAMEPAD_DPAD_RIGHT))choice=(choice+1)%3;if(p&(INPUT_GAMEPAD_DPAD_UP|INPUT_GAMEPAD_DPAD_LEFT))choice=(choice+2)%3;if(p&INPUT_GAMEPAD_A){if(choice==0)msg="ARCHIVE BROWSER NOT BUILT";else if(choice==1)msg="SWF PLAYER NOT INTEGRATED";else settings=1;}if(p&INPUT_GAMEPAD_B)msg="MENU READY";}}else old=0;uint32_t a=0;NTSTATUS s=xsdk_present_begin(&a,TIMEOUT);if(!NT_SUCCESS(s))return;frame(a,vs,ps,mem);xsdk_present_end();}}
+int main(void){xsdk_log_write("FlashArcade: D-pad, A, B, Back");(void)xsdk_splash_show(600);NTSTATUS s=xsdk_gpu_open();if(!NT_SUCCESS(s))return 1;XsdkShader vs={.microcode=NULL},ps={.microcode=NULL};s=xsdk_shader_load(&vs,flasharcade_vert.container,flasharcade_vert.container_bytes);if(NT_SUCCESS(s))s=xsdk_shader_load(&ps,flasharcade_frag.container,flasharcade_frag.container_bytes);if(NT_SUCCESS(s))s=xsdk_shader_set_vertex_layout(&vs,layout,2,(const uint32_t[]){STRIDE});if(!NT_SUCCESS(s)){xsdk_shader_free(&ps);xsdk_shader_free(&vs);xsdk_gpu_close();return 1;}volatile uint32_t*mem=xsdk_gpu_alloc(MAXV*STRIDE);if(!mem){xsdk_shader_free(&ps);xsdk_shader_free(&vs);xsdk_gpu_close();return 1;}s=xsdk_present_open(XSDK_DISPLAY_720P,NBUF,1,&w,&h);if(!NT_SUCCESS(s)){xsdk_gpu_free(mem);xsdk_shader_free(&ps);xsdk_shader_free(&vs);xsdk_gpu_close();return 1;}run(&vs,&ps,mem);xsdk_present_close();xsdk_gpu_free(mem);xsdk_shader_free(&ps);xsdk_shader_free(&vs);xsdk_gpu_close();return 0;}
