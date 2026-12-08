@@ -99,6 +99,19 @@ void buildScene(const World& w, const Atlas& atlas, DrawList& out) {
         if (fruitInside && ic.state == ICE_STATIC) an = "ItemInside";
         addItem(c, "IceTile", an, idx, loop, ic.x * T, ic.y * T, ic.y * TILE_SIZE, 2);
     }
+    // ---- indicação visual de frutas presas no gelo
+    // A fruta aparece como uma silhueta azulada e translúcida sobre o bloco.
+    // Isso é somente desenho: não altera colisão, movimento, gelo ou dificuldade.
+    for (const Fruit& f : w.fruits) {
+        if (!f.visible || f.collected || f.appearing || f.tpState != 0 || w.iceAt(f.tx, f.ty) < 0) continue;
+        const std::string cls = std::string("Collectible") + kFruit[f.itemType];
+        Quad q;
+        if (makeQuad(c, pick(c.atlas.find(cls, "Normal"), f.animFrame, true), f.x, f.y, 0.62f, q)) {
+            q.r = 0.72f; q.g = 0.90f; q.b = 1.0f;
+            items.push_back({f.ty * TILE_SIZE + 1, 3, q});
+        }
+    }
+
     // ---- frutas
     for (const Fruit& f : w.fruits) {
         if (!f.visible || w.iceAt(f.tx, f.ty) >= 0) continue;
@@ -187,9 +200,9 @@ void buildScene(const World& w, const Atlas& atlas, DrawList& out) {
     // O padrão é determinístico para evitar cintilação entre quadros.
     for (int i = 0; i < 72; ++i) {
         const int speed = 2 + (i % 3);
-        const int y = (i * 67 + (w.frameNumber * speed) / 2) % (SCREEN + 12) - 6;
+        const int y = (i * 67 + (w.frameNumber * speed) / 2) % (SCREEN_H + 12) - 6;
         const int wind = ((w.frameNumber / 6) * ((i % 5) - 2));
-        const int x = (i * 97 + wind + SCREEN * 8) % SCREEN;
+        const int x = (i * 97 + wind + SCREEN * 8) % SCREEN_W;
         const float size = (i % 9 == 0) ? 3.0f : ((i % 3 == 0) ? 2.0f : 1.25f);
         Quad flake = {};
         flake.x0 = (float)x; flake.y0 = (float)y;
