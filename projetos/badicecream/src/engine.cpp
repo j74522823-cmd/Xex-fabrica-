@@ -620,8 +620,8 @@ void World::updateCamera() {
     float sx = 0, sy = 0; int n = 0;
     for (const Player& p : players) if (p.present && !p.dead) { sx += p.x; sy += p.y; n++; }
     if (!n) return;
-    float tx = sx / n + TILE_SIZE / 2.f - SCREEN / 2.f, ty = sy / n + TILE_SIZE / 2.f - SCREEN / 2.f;
-    float maxX = (float)(w * TILE_SIZE - SCREEN), maxY = (float)(h * TILE_SIZE - SCREEN);
+    float tx = sx / n + TILE_SIZE / 2.f - SCREEN_W / 2.f, ty = sy / n + TILE_SIZE / 2.f - SCREEN_H / 2.f;
+    float maxX = (float)(w * TILE_SIZE - SCREEN_W), maxY = (float)(h * TILE_SIZE - SCREEN_H);
     tx = maxX <= 0 ? maxX / 2 : std::max(0.f, std::min(maxX, tx));
     ty = maxY <= 0 ? maxY / 2 : std::max(0.f, std::min(maxY, ty));
     // Suavização mais gradual: evita a câmera "grudar" no jogador e saltar
