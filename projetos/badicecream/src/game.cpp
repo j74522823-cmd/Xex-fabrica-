@@ -219,8 +219,11 @@ struct Game {
                 q.r = q.g = q.b = q.a = 1.f; q.page = f.page;
                 list.quads.push_back(q);
             }
-            center(414, 2, 0xFFFFE070, "JOGAR");
-            center(458, 2, 0xFFFF90B0, "P1 START: SOLO   P2 START: CO-OP");
+            // Assinatura da edição Xbox, mantendo o menu enxuto e a identidade
+            // visual do título original: logo, trio animado e uma única entrada.
+            center(405, 1, 0xFFB8EAF2, "XBOX 360 EDITION");
+            center(438, 2, 0xFFFFE070, "JOGAR");
+            center(482, 1, 0xFFFF90B0, "P1 START: SOLO   P2 START: CO-OP");
         } else if (state == ST_SCOOPS) {
             center(72, 2, 0xFFFFFFFF, "HOW MANY SCOOPS?");
             center(112, 1, 0xFFE6F4FF, "ESCOLHA 1 OU 2 JOGADORES");
