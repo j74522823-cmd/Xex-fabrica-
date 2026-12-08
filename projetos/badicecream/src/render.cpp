@@ -53,8 +53,8 @@ void buildScene(const World& w, const Atlas& atlas, DrawList& out) {
     static const Frame snowFloor{7, 0, 0, TILE_SIZE, TILE_SIZE, 0, 0};
 
     // ---- tiles
-    int x0 = std::max(0, (int)(c.camX / T) - 1), x1 = std::min(w.w, (int)((c.camX + SCREEN) / T) + 2);
-    int y0 = std::max(0, (int)(c.camY / T) - 1), y1 = std::min(w.h, (int)((c.camY + SCREEN) / T) + 4);
+    int x0 = std::max(0, (int)(c.camX / T) - 1), x1 = std::min(w.w, (int)((c.camX + SCREEN_W) / T) + 2);
+    int y0 = std::max(0, (int)(c.camY / T) - 1), y1 = std::min(w.h, (int)((c.camY + SCREEN_H) / T) + 4);
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             int id = w.tileId[y * w.w + x];
@@ -202,7 +202,7 @@ void buildScene(const World& w, const Atlas& atlas, DrawList& out) {
         const int speed = 2 + (i % 3);
         const int y = (i * 67 + (w.frameNumber * speed) / 2) % (SCREEN_H + 12) - 6;
         const int wind = ((w.frameNumber / 6) * ((i % 5) - 2));
-        const int x = (i * 97 + wind + SCREEN * 8) % SCREEN_W;
+        const int x = (i * 97 + wind + SCREEN_W * 8) % SCREEN_W;
         const float size = (i % 9 == 0) ? 3.0f : ((i % 3 == 0) ? 2.0f : 1.25f);
         Quad flake = {};
         flake.x0 = (float)x; flake.y0 = (float)y;
