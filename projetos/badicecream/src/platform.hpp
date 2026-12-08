@@ -7,7 +7,7 @@
 
 namespace bic {
 
-// Retângulo texturizado em coordenadas do palco (550x550). A plataforma escala para a tela.
+// Retângulo texturizado em coordenadas do viewport lógico 16:9 (978x550).
 struct Quad { float x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a; int page; };
 struct TextItem { int x, y, scale; uint32_t argb; std::string s; };   // x,y em coordenadas do palco; scale 1..8 (fonte 10x20)
 struct DrawList {
