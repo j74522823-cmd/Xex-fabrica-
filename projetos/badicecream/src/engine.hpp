@@ -11,7 +11,9 @@
 namespace bic {
 
 constexpr int FPS = 25;          // inferido da fórmula do bônus de tempo (25 * 121); confirmar no cabeçalho do SWF
-constexpr int SCREEN = 550;      // palco 550x550
+constexpr int SCREEN = 550;      // altura lógica do palco
+constexpr int SCREEN_H = SCREEN;
+constexpr int SCREEN_W = (SCREEN * 16 + 4) / 9; // viewport 16:9 sem deformar sprites
 constexpr int INF = 1000000000;
 
 // Estado de um controle, preenchido pela plataforma a cada quadro.
