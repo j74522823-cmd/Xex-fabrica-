@@ -198,7 +198,7 @@ void buildScene(const World& w, const Atlas& atlas, DrawList& out) {
     // Neve em queda: partículas em coordenadas da tela, independentes da câmera.
     // Usa o pixel claro da textura procedural da página 7, já carregada pelo jogo.
     // O padrão é determinístico para evitar cintilação entre quadros.
-    for (int i = 0; i < 72; ++i) {
+    for (int i = 0; i < SCREEN_W * 72 / SCREEN; ++i) {
         const int speed = 2 + (i % 3);
         const int y = (i * 67 + (w.frameNumber * speed) / 2) % (SCREEN_H + 12) - 6;
         const int wind = ((w.frameNumber / 6) * ((i % 5) - 2));
