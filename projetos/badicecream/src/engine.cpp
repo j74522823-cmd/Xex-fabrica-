@@ -129,6 +129,11 @@ bool World::freeCell(int x, int y) const {
 void World::placeAt(Walker& wk, int tx, int ty) { wk.tx = tx; wk.ty = ty; wk.x = tx * TILE_SIZE; wk.y = ty * TILE_SIZE; wk.moveDir = 0; }
 
 void World::startWalk(Walker& wk, int dir) {
+    // Canonicaliza a origem antes de iniciar outro passo. O movimento normal já
+    // termina no múltiplo exato de TILE_SIZE; esta proteção também elimina
+    // qualquer resíduo fracionário vindo de teleporte/transição anterior.
+    wk.x = wk.tx * TILE_SIZE;
+    wk.y = wk.ty * TILE_SIZE;
     wk.moveDir = dir; wk.lastDir = dir; wk.tx += DX[dir]; wk.ty += DY[dir];
 }
 // Desliza o corpo para o tile de destino; true ao chegar.
