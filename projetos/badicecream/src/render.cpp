@@ -27,7 +27,7 @@ const Frame* pick(const Anim* a, int idx, bool loop) {
 bool makeQuad(const Ctx& c, const Frame* f, float px, float py, float alpha, Quad& q) {
     if (!f) return false;
     float x0 = px - f->ox - c.camX, y0 = py - f->oy - c.camY;
-    if (x0 > SCREEN || y0 > SCREEN || x0 + f->w < 0 || y0 + f->h < 0) return false;
+    if (x0 > SCREEN_W || y0 > SCREEN_H || x0 + f->w < 0 || y0 + f->h < 0) return false;
     const Atlas::Page& pg = c.atlas.pages[f->page];
     q.x0 = x0; q.y0 = y0; q.x1 = x0 + f->w; q.y1 = y0 + f->h;
     q.u0 = (float)f->x / pg.w; q.v0 = (float)f->y / pg.h; q.u1 = (float)(f->x + f->w) / pg.w; q.v1 = (float)(f->y + f->h) / pg.h;
