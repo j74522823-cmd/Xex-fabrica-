@@ -161,8 +161,16 @@ jobs:
           for z in projetos/*/runtime_data.zip; do
             [ -f "$z" ] && cp "$z" "build/$(basename "$(dirname "$z")")-data.zip"
           done
-          gh release delete ultimo-xex --cleanup-tag -y 2>/dev/null || true
-          gh release create ultimo-xex build/*.xex build/*-data.zip build/log.txt \
-            --target "$GITHUB_SHA" --title "ultimo-xex" \
-            --notes "Resultado da ultima compilacao. Baixe o .xex; o log.txt mostra erros."
+          # A branch de teste publica em uma release isolada; nunca substitui ultimo-xex.
+          if [ "$GITHUB_REF_NAME" = "badicecream-widescreen-fruit-indicator-test" ]; then
+            RELEASE_TAG="badicecream-widescreen-fruit-indicator-test"
+            RELEASE_TITLE="Bad Ice Cream - Widescreen + fruta no gelo (teste)"
+          else
+            RELEASE_TAG="ultimo-xex"
+            RELEASE_TITLE="ultimo-xex"
+          fi
+          gh release delete "$RELEASE_TAG" --cleanup-tag -y 2>/dev/null || true
+          gh release create "$RELEASE_TAG" build/*.xex build/*-data.zip build/log.txt \
+            --target "$GITHUB_SHA" --title "$RELEASE_TITLE" \
+            --notes "Build isolado. XEX compilado pelo GitHub Actions; ainda precisa de teste no Xbox 360."
             
