@@ -153,7 +153,7 @@ bool World::canWalk(const Walker& wk, int dir, bool isPlayer, const Enemy* self)
         // Coop: os jogadores não saem da tela (a câmera segue a média dos vivos).
         if (coop && players[0].present && players[1].present && !players[0].dead && !players[1].dead) {
             float px = nx * TILE_SIZE, py = ny * TILE_SIZE;
-            if (px < cameraX || px > cameraX + SCREEN - TILE_SIZE || py < cameraY || py > cameraY + SCREEN - TILE_SIZE) return false;
+            if (px < cameraX || px > cameraX + SCREEN_W - TILE_SIZE || py < cameraY || py > cameraY + SCREEN_H - TILE_SIZE) return false;
         }
     }
     (void)self;
