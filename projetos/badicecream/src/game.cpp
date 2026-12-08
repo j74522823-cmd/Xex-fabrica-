@@ -171,20 +171,21 @@ struct Game {
     }
 
     void text(int x, int y, int scale, uint32_t argb, const std::string& s) { list.texts.push_back({x, y, scale, argb, s}); }
-    void center(int y, int scale, uint32_t argb, const std::string& s) { text(std::max(0, (SCREEN - (int)s.size() * 10 * scale / 2) / 2), y, scale, argb, s); }
+    int uiX(int x) const { return x + (SCREEN_W - SCREEN) / 2; }
+    void center(int y, int scale, uint32_t argb, const std::string& s) { text(std::max(0, (SCREEN_W - (int)s.size() * 10 * scale / 2) / 2), y, scale, argb, s); }
 
     void hud() {
         char b[96];
         if (state == ST_PLAYING || state == ST_PAUSED || state == ST_WON || state == ST_LOST) {
             snprintf(b, sizeof b, "FASE %d", level + 1); text(8, 4, 1, 0xFFFFFFFF, b);
-            int secs = world.frameNumber / FPS; snprintf(b, sizeof b, "%d:%02d", secs / 60, secs % 60); text(SCREEN - 8 - 5 * 10, 4, 1, 0xFFFFFFFF, b);
-            snprintf(b, sizeof b, "P1 %d", world.players[0].score); text(8, SCREEN - 24, 1, 0xFFFFE070, b);
-            if (coop) { snprintf(b, sizeof b, "P2 %d", world.players[1].score); text(SCREEN - 8 - (int)strlen(b) * 10, SCREEN - 24, 1, 0xFFFF90B0, b); }
+            int secs = world.frameNumber / FPS; snprintf(b, sizeof b, "%d:%02d", secs / 60, secs % 60); text(SCREEN_W - 8 - 5 * 10, 4, 1, 0xFFFFFFFF, b);
+            snprintf(b, sizeof b, "P1 %d", world.players[0].score); text(8, SCREEN_H - 24, 1, 0xFFFFE070, b);
+            if (coop) { snprintf(b, sizeof b, "P2 %d", world.players[1].score); text(SCREEN_W - 8 - (int)strlen(b) * 10, SCREEN_H - 24, 1, 0xFFFF90B0, b); }
         }
         if (state == ST_TITLE) {
             if (titleLogoAvailable) {
                 Quad q = {};
-                q.x0 = 105; q.y0 = 4; q.x1 = 445; q.y1 = 344;
+                q.x0 = uiX(105); q.y0 = 4; q.x1 = uiX(445); q.y1 = 344;
                 q.u0 = 0; q.v0 = 0; q.u1 = 1; q.v1 = 1;
                 q.r = q.g = q.b = q.a = 1; q.page = 6;
                 list.quads.push_back(q);
@@ -202,7 +203,7 @@ struct Game {
             static const char* const menuClasses[3] = {
                 "PlayerVanilla", "PlayerStrawberry", "PlayerChocolate"
             };
-            const int menuX[3] = {190, 275, 360};
+            const int menuX[3] = {uiX(190), uiX(275), uiX(360)};
             for (int i = 0; i < 3; ++i) {
                 const Anim* a = atlas.find(menuClasses[i], "Win");
                 if (!a || a->f.empty()) a = atlas.find(menuClasses[i], "DownStand");
@@ -229,7 +230,7 @@ struct Game {
             center(112, 1, 0xFFE6F4FF, "ESCOLHA 1 OU 2 JOGADORES");
             // Prévia animada com os sprites originais do atlas. A tela de escolha
             // fica separada do seletor de personagens, como no fluxo clássico.
-            const int previewX[2] = {205, 345};
+            const int previewX[2] = {uiX(205), uiX(345)};
             for (int i = 0; i < 2; ++i) {
                 if (i == 1 && scoopChoice == 1) continue;
                 const char* cls = i == 0 ? "PlayerVanilla" : "PlayerStrawberry";
@@ -248,8 +249,8 @@ struct Game {
                 q.r = q.g = q.b = q.a = 1.f; q.page = f.page;
                 list.quads.push_back(q);
             }
-            text(105, 360, 2, scoopChoice == 1 ? 0xFF80FF90 : 0xFFE6F4FF, "1 JOGADOR");
-            text(300, 360, 2, scoopChoice == 2 ? 0xFF80FF90 : 0xFFE6F4FF, "2 JOGADORES");
+            text(uiX(105), 360, 2, scoopChoice == 1 ? 0xFF80FF90 : 0xFFE6F4FF, "1 JOGADOR");
+            text(uiX(300), 360, 2, scoopChoice == 2 ? 0xFF80FF90 : 0xFFE6F4FF, "2 JOGADORES");
             center(438, 1, 0xFFE6F4FF, "ESQUERDA / DIREITA: ESCOLHER");
             center(474, 1, 0xFFFFE070, "A: CONFIRMAR");
         } else if (state == ST_LEVEL_SELECT) {
@@ -257,7 +258,7 @@ struct Game {
             center(82, 1, 0xFFE6F4FF, "D-PAD: NAVEGAR   A: CONFIRMAR");
             for (int n = 0; n < kLevelCount; ++n) {
                 const int col = n % 5, row = n / 5;
-                const int x = 38 + col * 108, y = 132 + row * 42;
+                const int x = uiX(38 + col * 108), y = 132 + row * 42;
                 char label[16];
                 if (n < unlockedLevel) snprintf(label, sizeof label, "%02d", n + 1);
                 else snprintf(label, sizeof label, "--");
@@ -271,7 +272,7 @@ struct Game {
             center(54, 2, 0xFFFFFFFF, selectionCoop ? "ESCOLHA DOS SORVETES" : "ESCOLHA SEU SORVETE");
             center(112, 1, 0xFFE6F4FF, "D-PAD: TROCAR   BOTAO: CONFIRMAR");
             for (int i = 0; i < (selectionCoop ? 2 : 1); i++) {
-                const int x = selectionCoop ? (i == 0 ? 150 : 400) : 275;
+                const int x = selectionCoop ? (i == 0 ? uiX(150) : uiX(400)) : uiX(275);
                 const int id = std::max(0, std::min(kCharacterCount - 1, selectedCharacter[i]));
                 const Anim* preview = atlas.find(kCharacterClasses[id], "DownStand");
                 if (preview && !preview->f.empty()) {
@@ -289,7 +290,7 @@ struct Game {
                 }
                 char label[64];
                 snprintf(label, sizeof label, "P%d: %s", i + 1, kCharacterNames[id]);
-                text(selectionCoop ? (i == 0 ? 65 : 315) : 190,
+                text(uiX(selectionCoop ? (i == 0 ? 65 : 315) : 190),
                      selectionCoop ? 340 : 340, 2,
                      characterConfirmed[i] ? 0xFF80FF90 : (i == 0 ? 0xFFFFE070 : 0xFFFF90B0), label);
                 text(selectionCoop ? (i == 0 ? 65 : 315) : 190, 380, 1,
