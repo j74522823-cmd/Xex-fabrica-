@@ -106,7 +106,7 @@ void buildScene(const World& w, const Atlas& atlas, DrawList& out) {
         if (!f.visible || f.collected || f.appearing || f.tpState != 0 || w.iceAt(f.tx, f.ty) < 0) continue;
         const std::string cls = std::string("Collectible") + kFruit[f.itemType];
         Quad q;
-        if (makeQuad(c, pick(c.atlas.find(cls, "Normal"), f.animFrame, true), f.x, f.y, 0.62f, q)) {
+        if (makeQuad(c, pick(c.atlas.find(cls, "Normal"), f.animFrame, true), f.tx * T, f.ty * T, 0.62f, q)) {
             q.r = 0.72f; q.g = 0.90f; q.b = 1.0f;
             items.push_back({f.ty * TILE_SIZE + 1, 3, q});
         }
