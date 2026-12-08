@@ -94,8 +94,8 @@ bool World::load(const LevelData& lvl, bool coopMode, uint32_t seed) {
     }
     if (!players[0].present) return false;
     players[0].present = true;
-    cameraX = std::max(0.f, std::min((float)(w * TILE_SIZE - SCREEN), players[0].x - SCREEN / 2.f));
-    cameraY = std::max(0.f, std::min((float)(h * TILE_SIZE - SCREEN), players[0].y - SCREEN / 2.f));
+    cameraX = std::max(0.f, std::min((float)(w * TILE_SIZE - SCREEN_W), players[0].x - SCREEN_W / 2.f));
+    cameraY = std::max(0.f, std::min((float)(h * TILE_SIZE - SCREEN_H), players[0].y - SCREEN_H / 2.f));
     findPath();
     curWave = -1; startWave();
     return true;
