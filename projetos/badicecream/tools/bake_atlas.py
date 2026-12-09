@@ -65,8 +65,11 @@ def anim_frames(cid):
         else: n = len(rng)
         out[name] = [(rng[k % len(rng)] if len(rng) > 1 else rng[0], k) for k in range(n)]
     return out
-WANT = re.compile(r'^(com\.nitrome\.badicecream\.|BlockTile|LandTile|Player|Collectible|.*Enemy|Big|Brick|Four|One|Two|Hut|Igloo|Large|Log|Med|Melted|Side|Small|Snow|Stones|Striped|Pole|Smoke|Cubed|Little|Campfire|Ice|Break|Flame)')
-SKIP = re.compile(r'(Button|Font|Text|Score|Letter|Popup|Overlay|Transition|Load|Menu|Selection|Board|Panel|Line|TextBox|SimpleButton|__)')
+# Além dos sprites de gameplay, exporta componentes visuais reais da interface
+# encontrados no SymbolClass do SWF original. O filtro antigo descartava Button.
+WANT = re.compile(r'^(com\\.nitrome\\.badicecream\\.|com\\.nitrome\\.game\\.(PlayButton|OnePlayerButton|TwoPlayerButton|MusicToggle|FxToggle|ScoresButton|HelpButton|CreditsButton|PlayerSelection|TitleScreenAdvanceButton|BackButton|BackToTitleButton1|BackToTitleButton2|ContinueGameButton1|ContinueGameButton2|RestartLevelButton|NextLevelButton|EndGameButton|ExitToLevelSelectButton|PauseButton|ResetButton)|BadIcecream_fla\\.(nitromeintro_468|clicktostart2_486|coverflash_487|menupopup_329)|BlockTile|LandTile|Player|Collectible|.*Enemy|Big|Brick|Four|One|Two|Hut|Igloo|Large|Log|Med|Melted|Side|Small|Snow|Stones|Striped|Pole|Smoke|Cubed|Little|Campfire|Ice|Break|Flame)')
+# Não excluir Button/Menu genericamente: os controles originais precisam chegar ao runtime.
+SKIP = re.compile(r'(Font|Text|Score|Letter|Popup|Overlay|Transition|Load|Board|Panel|Line|TextBox|SimpleButton|__)')
 items = []  # (nome, anim, quadros PIL)
 for name, cid in sorted(sym.items()):
     if not WANT.match(name) or SKIP.search(name) or str(cid) not in SP: continue
