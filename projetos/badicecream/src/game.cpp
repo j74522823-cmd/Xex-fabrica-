@@ -324,7 +324,7 @@ struct Game {
             }
             if (selectionCoop && characterConfirmed[0] && characterConfirmed[1])
                 center(520, 1, 0xFF80FF90, "STARTING...");
-        }        } else if (state == ST_PAUSED) {
+        } else if (state == ST_PAUSED) {
             center(205, 3, 0xFFFFFFFF, "PAUSADO");
             center(260, 1, 0xFFFFE070, "START: CONTINUAR");
         } else if (state == ST_WON) {
