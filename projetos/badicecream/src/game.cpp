@@ -265,17 +265,49 @@ struct Game {
             snprintf(progress, sizeof progress, "LIBERADAS: %d / %d", unlockedLevel, kLevelCount);
             center(482, 1, 0xFFE6F4FF, progress);
         } else if (state == ST_SELECT) {
-            center(54, 2, 0xFFFFFFFF, selectionCoop ? "ESCOLHA DOS SORVETES" : "ESCOLHA SEU SORVETE");
-            center(112, 1, 0xFFE6F4FF, "D-PAD: TROCAR   BOTAO: CONFIRMAR");
+            // Seletor Flavor: cartões grandes com identidade visual por sabor.
+            // Usa os sprites existentes no atlas; quando só há três classes reais,
+            // as demais recebem tintes enquanto assets próprios não forem recuperados.
+            static const uint32_t flavorAccent[kCharacterCount] = {
+                0xFFFFE6A0, 0xFFFF91B8, 0xFFB98762, 0xFFFFD34D,
+                0xFF72D98A, 0xFF48BFFF, 0xFFBA83E8, 0xFFFF755F,
+                0xFFFFA34A, 0xFF9C79F5
+            };
+            static const char* const flavorTag[kCharacterCount] = {
+                "CLASSIC VANILLA", "STRAWBERRY", "CHOCOLATE", "FRUIT SORBET",
+                "MINT CHIP", "BUBBLE GUM", "LICORICE", "SMOKEY BACON",
+                "CITRUS", "PURPLE DREAM"
+            };
+            center(24, 2, 0xFFFFFFFF, selectionCoop ? "FLAVOUR SELECT - CO-OP" : "FLAVOUR SELECT");
+            center(58, 1, 0xFFE6F4FF, "LEFT / RIGHT: CHANGE     A: CONFIRM");
             for (int i = 0; i < (selectionCoop ? 2 : 1); i++) {
                 const int x = selectionCoop ? (i == 0 ? 150 : 400) : 275;
                 const int id = std::max(0, std::min(kCharacterCount - 1, selectedCharacter[i]));
+                const uint32_t accent = flavorAccent[id];
+                const int panelLeft = selectionCoop ? (i == 0 ? 24 : 274) : 74;
+                const int panelRight = panelLeft + 226;
+                const int titleY = 104;
+                // Faixas de cor e moldura em pixel-font: a identidade muda ao navegar.
+                text(panelLeft, 92, 1, accent, "////////////////////////////////");
+                text(panelLeft, 112, 1, accent, "////////////////////////////////");
+                text(panelLeft, 410, 1, accent, "////////////////////////////////");
+                text(panelLeft, 430, 1, accent, "////////////////////////////////");
+                text(panelLeft + 8, titleY, 2, accent, flavorTag[id]);
+                text(panelLeft + 8, titleY + 30, 1, 0xFFE6F4FF, "FLAVOUR COLLECTION");
+                text(panelLeft + 8, 390, 1, characterConfirmed[i] ? 0xFF80FF90 : 0xFFFFFFFF,
+                     characterConfirmed[i] ? "READY!" : (i == 0 ? "PLAYER 1" : "PLAYER 2"));
                 const Anim* preview = atlas.find(kCharacterClasses[id], "DownStand");
+                if (!preview || preview->f.empty()) preview = atlas.find(kCharacterClasses[id], "Win");
                 if (preview && !preview->f.empty()) {
-                    const Frame& f = preview->f[0];
+                    const int frameIndex = (stateTimer / 7 + i * 4) % (int)preview->f.size();
+                    const Frame& f = preview->f[frameIndex];
                     const Atlas::Page& pg = atlas.pages[f.page];
                     Quad q = {};
-                    q.x0 = (float)x - f.w * 0.5f; q.y0 = 190; q.x1 = q.x0 + f.w; q.y1 = q.y0 + f.h;
+                    const float scale = 2.35f;
+                    q.x0 = (float)x - f.w * scale * 0.5f;
+                    q.y0 = 188.0f;
+                    q.x1 = q.x0 + f.w * scale;
+                    q.y1 = q.y0 + f.h * scale;
                     q.u0 = (float)f.x / pg.w; q.v0 = (float)f.y / pg.h;
                     q.u1 = (float)(f.x + f.w) / pg.w; q.v1 = (float)(f.y + f.h) / pg.h;
                     q.r = ((kCharacterTints[id] >> 16) & 255) / 255.f;
@@ -284,18 +316,15 @@ struct Game {
                     q.a = 1.f; q.page = f.page;
                     list.quads.push_back(q);
                 }
-                char label[64];
-                snprintf(label, sizeof label, "P%d: %s", i + 1, kCharacterNames[id]);
-                text(selectionCoop ? (i == 0 ? 65 : 315) : 190,
-                     selectionCoop ? 340 : 340, 2,
-                     characterConfirmed[i] ? 0xFF80FF90 : (i == 0 ? 0xFFFFE070 : 0xFFFF90B0), label);
-                text(selectionCoop ? (i == 0 ? 65 : 315) : 190, 380, 1,
-                     characterConfirmed[i] ? 0xFF80FF90 : 0xFFE6F4FF,
-                     characterConfirmed[i] ? "CONFIRMADO" : "ESQUERDA / DIREITA");
+                char playerLabel[32];
+                snprintf(playerLabel, sizeof playerLabel, "P%d", i + 1);
+                text(x - 10, 462, 2, accent, playerLabel);
+                text(panelLeft + 8, 484, 1, 0xFFE6F4FF,
+                     characterConfirmed[i] ? "CONFIRMED" : "PRESS A TO LOCK IN");
             }
             if (selectionCoop && characterConfirmed[0] && characterConfirmed[1])
-                center(475, 1, 0xFF80FF90, "INICIANDO...");
-        } else if (state == ST_PAUSED) {
+                center(520, 1, 0xFF80FF90, "STARTING...");
+        }        } else if (state == ST_PAUSED) {
             center(205, 3, 0xFFFFFFFF, "PAUSADO");
             center(260, 1, 0xFFFFE070, "START: CONTINUAR");
         } else if (state == ST_WON) {
