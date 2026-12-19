@@ -28,3 +28,6 @@ O XEX nunca foi executado (nem no console nem no Xenia). Nada abaixo foi confirm
 
 ## Ciclo de trabalho
 Editar → `git push origin re4-port` → run "RE4 -> 360 (compilar e linkar)" (~15 min) → ler `summary.txt` via `gh api` REST (ver HANDOFF.md §3).
+
+## Branch re4-slice (2026-12-18)
+Criada a partir de debug/re4-boot-trace para coletar o log de boot (game:\\re4_boot.log e game:\\re4.log) no console. Proximo: opcao de sala inicial e recorte da vila ate a cabana.
