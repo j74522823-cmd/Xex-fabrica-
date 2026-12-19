@@ -21,7 +21,6 @@ static void re4_diag_write_file(const char* path, const char* message)
 extern "C" void re4_diag_write(const char* message)
 {
     re4_diag_write_file("game:\\re4_boot.log", message);
-    re4_diag_write_file("game:\\re4.log", message);
 }
 
 // Construtor estático: roda antes do main(), junto com os inicializadores globais.
@@ -29,6 +28,9 @@ struct RE4EarlyBootMark {
     RE4EarlyBootMark() { re4_diag_write("STATIC: construtores globais rodando"); }
 };
 static RE4EarlyBootMark g_re4EarlyBootMark;
+
+// Marcador de prioridade maxima: roda antes de qualquer construtor C++ normal (confirma que a partida chegou aqui).
+__attribute__((constructor(101))) static void re4_ctor_first() { re4_diag_write("CTOR101: primeiro de todos"); }
 
 extern int re4_game_main();
 

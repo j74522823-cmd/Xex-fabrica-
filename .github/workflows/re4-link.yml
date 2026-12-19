@@ -78,6 +78,13 @@ jobs:
           if [ ! -f "$GITHUB_WORKSPACE/out/CONFIGURE_FAILED" ]; then
             cmake --build build -- -k 0 > "$GITHUB_WORKSPACE/out/link.log" 2>&1 || true
             find build -name '*.xex' -exec cp {} "$GITHUB_WORKSPACE/out/" \;
+            ELF=$(find build -maxdepth 2 -name 're4' -type f | head -1)
+            if [ -n "$ELF" ]; then
+              cp "$ELF" "$GITHUB_WORKSPACE/out/re4.elf"
+              NM="$HOME/xsdk-gcc/bin/powerpc-xsdk-elf-nm"; [ -x "$NM" ] || NM=$(find "$HOME/xsdk-gcc" -name '*-nm' | head -1)
+              "$NM" -n "$ELF" 2>/dev/null | grep -E '_GLOBAL__sub_I_|_GLOBAL__I_|init_array|__ctors|_init$' > "$GITHUB_WORKSPACE/out/initializers.txt" || true
+              wc -l "$GITHUB_WORKSPACE/out/initializers.txt"
+            fi
           fi
 
       - name: Resumo
@@ -111,5 +118,7 @@ jobs:
             out/link.log
             out/configure.log
             out/*.xex
+            out/re4.elf
+            out/initializers.txt
           if-no-files-found: warn
           retention-days: 14
