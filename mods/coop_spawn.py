@@ -66,9 +66,10 @@ text = "\n".join(lines)
 
 rules = [
     ("    dieCheck();\n    RouteCk();\n", "    l360CoopTick();\n    dieCheck();\n    RouteCk();\n"),
-    ("    pEm->dmg.move();\n    pEm->move();\n",
-     "    pEm->dmg.move();\n    if (pEm == l360Second) {\n        cPlayer* l360Sv = pPL;\n        pPL = (cPlayer*) pEm;\n"
-     "        pEm->move();\n        pPL = l360Sv;\n    } else {\n        pEm->move();\n    }\n"),
+    ("        re4_quiet_shot_listen(pEm, 1);\n        pEm->move();\n",
+     "        re4_quiet_shot_listen(pEm, 1);\n        if (pEm == l360Second) {\n            cPlayer* l360Sv = pPL;\n"
+     "            pPL = (cPlayer*) pEm;\n            pEm->move();\n            pPL = l360Sv;\n        } else {\n"
+     "            pEm->move();\n        }\n"),
 ]
 for old, new in rules:
     if text.count(old) != 1:
