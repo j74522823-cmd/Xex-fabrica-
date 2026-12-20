@@ -1,4 +1,4 @@
-name: leon360 (compilar o XEX do RE4 de dougieprishpreed)
+name: leon360 coop (experimental)
 
 # Compila o leon360 (GPL-3.0-ou-posterior; baseado no CubeEvil4 by Andiweli,
 # https://github.com/Andiweli/CubeEvil4-Android) usando o compilador ja pronto em Releases > toolchain-xsdk.
@@ -70,6 +70,7 @@ jobs:
             > "$HOME/out/prepare.log" 2>&1 || { echo "prepare falhou"; tail -40 "$HOME/out/prepare.log"; exit 1; }
           python3 -I "$GITHUB_WORKSPACE/mods/laser_color.py" /opt/leon360-xsdk/work/prep/tree 2>&1 | tee "$HOME/out/mods.log" \
             || echo "AVISO: a cor da mira nao foi aplicada (veja mods.log); o build segue com a mira original"
+          python3 -I "$GITHUB_WORKSPACE/mods/coop_spawn.py" /opt/leon360-xsdk/work/prep/tree 2>&1 | tee -a "$HOME/out/mods.log"
           python3 tools/build.py --profile xsdk --stage all -j"$(nproc)" -k 0 \
             > "$HOME/out/build.log" 2>&1 || { echo "build falhou"; tail -60 "$HOME/out/build.log"; exit 1; }
           find /opt/leon360-xsdk/work/build-xsdk -name 'default.xex' -exec cp {} "$HOME/out/" \;
