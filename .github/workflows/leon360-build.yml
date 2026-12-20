@@ -1,0 +1,93 @@
+name: leon360 (compilar o XEX do RE4 de dougieprishpreed)
+
+# Compila o leon360 (GPL-3.0-ou-posterior; baseado no CubeEvil4 by Andiweli,
+# https://github.com/Andiweli/CubeEvil4-Android) usando o compilador ja pronto em Releases > toolchain-xsdk.
+# Resultado: artefato "leon360-xex-<n>" com default.xex + logs, e Releases > "leon360-build".
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/leon360-build.yml']
+
+permissions:
+  contents: read
+  actions: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  LEON_REPO: https://github.com/dougieprishpreed/leon360.git
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Instalar ferramentas do sistema
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev \
+            curl xz-utils patch python3 cmake ninja-build git gcc-multilib g++ \
+            gcc-14-plugin-dev-powerpc-linux-gnu gcc-14-powerpc-linux-gnu g++-14-powerpc-linux-gnu || \
+          sudo apt-get install -y -q build-essential patch python3 cmake ninja-build git
+
+      - name: Baixar leon360 e CubeEvil4 (versao fixada no deps.txt)
+        run: |
+          set -e
+          git clone -q --depth 1 "$LEON_REPO" "$HOME/leon360"
+          cd "$HOME/leon360"
+          echo "leon360 commit: $(git rev-parse HEAD)"
+          CE4=$(awk '$1=="CubeEvil4-Android"{print $3}' deps.txt)
+          sudo mkdir -p /opt/leon360-xsdk/deps /opt/leon360-xsdk/work /opt/ctr360-xsdk
+          sudo chown -R "$USER" /opt/leon360-xsdk /opt/ctr360-xsdk
+          D=/opt/leon360-xsdk/deps/CubeEvil4-Android
+          mkdir -p "$D"; cd "$D"; git init -q; git remote add origin https://github.com/Andiweli/CubeEvil4-Android.git
+          git fetch -q --depth 1 origin "$CE4"; git checkout -q FETCH_HEAD
+          echo "CubeEvil4 commit: $(git rev-parse HEAD)"
+
+      - name: Compilador pronto (toolchain-xsdk)
+        run: |
+          set -e
+          gh release download toolchain-xsdk -p toolchain.tar.gz -D "$RUNNER_TEMP"
+          tar -C "$HOME" -xzf "$RUNNER_TEMP/toolchain.tar.gz"
+          ln -sfn "$HOME/xsdk-gcc" /opt/ctr360-xsdk/toolchain
+          /opt/ctr360-xsdk/toolchain/bin/powerpc-xsdk-elf-gcc --version | head -1
+          /opt/ctr360-xsdk/toolchain/bin/powerpc-xsdk-elf-gcc -print-file-name=plugin
+
+      - name: Bibliotecas (xsdk, vulkan4xenon, glslang) nas versoes do leon360
+        run: |
+          cd "$HOME/leon360"
+          DEPS=/opt/leon360-xsdk/deps TOOLCHAIN=/opt/ctr360-xsdk/toolchain/bin/powerpc-xsdk-elf- \
+            bash console/xsdk/deps.sh 2>&1 | tee "$HOME/deps.log"
+
+      - name: Preparar fontes e compilar
+        continue-on-error: true
+        run: |
+          cd "$HOME/leon360"
+          mkdir -p "$HOME/out"
+          python3 tools/prepare.py --ce4 /opt/leon360-xsdk/deps/CubeEvil4-Android --out /opt/leon360-xsdk/work/prep \
+            > "$HOME/out/prepare.log" 2>&1 || { echo "prepare falhou"; tail -40 "$HOME/out/prepare.log"; exit 1; }
+          python3 tools/build.py --profile xsdk --stage all -j"$(nproc)" -k 0 \
+            > "$HOME/out/build.log" 2>&1 || { echo "build falhou"; tail -60 "$HOME/out/build.log"; exit 1; }
+          find /opt/leon360-xsdk/work/build-xsdk -name 'default.xex' -exec cp {} "$HOME/out/" \;
+          find /opt/leon360-xsdk/work/build-xsdk -name 'leon360.elf' -exec cp {} "$HOME/out/" \;
+
+      - name: Resumo
+        if: always()
+        run: |
+          mkdir -p "$HOME/out"; cp "$HOME/deps.log" "$HOME/out/" 2>/dev/null || true
+          { echo "leon360 -> XEX"; ls -la "$HOME/out"; ls "$HOME/out"/default.xex >/dev/null 2>&1 && echo "XEX GERADO" || echo "sem .xex";
+            echo; echo "== fim do prepare.log =="; tail -30 "$HOME/out/prepare.log" 2>/dev/null
+            echo; echo "== fim do build.log =="; tail -40 "$HOME/out/build.log" 2>/dev/null; } > "$HOME/out/summary.txt"
+          head -80 "$HOME/out/summary.txt"
+
+      - name: Disponibilizar como artefato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leon360-xex-${{ github.run_number }}
+          path: |
+            ~/out/default.xex
+            ~/out/summary.txt
+            ~/out/*.log
+          if-no-files-found: warn
+          retention-days: 14
