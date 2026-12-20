@@ -8,7 +8,7 @@ def replace(s, a, b):
         raise SystemExit("pad2: expected exactly one anchor: " + repr(a))
     return s.replace(a, b, 1)
 
-host = root / "console/xsdk/main.cpp"
+host = Path(sys.argv[2]) / "console/xsdk/main.cpp"
 s = host.read_text()
 s = replace(s, 'void* controllerThread(void*)', 'extern "C" void re4_pad_live_second(const Re4CorePad*);\nvoid* controllerThread(void*)')
 s = replace(s, '        re4_core_pad(&pad);', '''        // Second connected Xbox user, independent of the primary pad.
