@@ -74,6 +74,12 @@ static void l360ReadPad2()
     k.triggerLeft = active ? pad.triggerLeft : 0;
     k.triggerRight = active ? pad.triggerRight : 0;
     k.analogA = k.analogB = 0;
+    static int l360Dbg = 0;
+    if ((l360Dbg++ % 120) == 0) {
+        re4_log("coop-pad: pad2 err=%d btn=%x stick=%d,%d key2.on=%x | Joy0 err=%d stick=%d,%d | Key(main) stick=%d,%d",
+                pad.err, pad.on, pad.stickX, pad.stickY, (unsigned) k.on, (int) Joy[0].err, (int) Joy[0].stickX,
+                (int) Joy[0].stickY, (int) Key.stickX, (int) Key.stickY);
+    }
 }
 
 // Chamada uma vez por quadro (cEmMgr::move). Cria o segundo Leon depois que o primeiro existe ha ~3 s.
@@ -94,6 +100,13 @@ static void l360CoopTick()
     }
     if (!pPL || l360Second) {
         return;
+    }
+    {
+        static int l360PosDbg = 0;
+        if (l360Second && (l360PosDbg++ % 120) == 0) {
+            re4_log("coop-pos: main %d,%d  second %d,%d", (int) l360Main->pos.x, (int) l360Main->pos.z,
+                    (int) l360Second->pos.x, (int) l360Second->pos.z);
+        }
     }
     if (++l360Wait < 90) {
         return;
