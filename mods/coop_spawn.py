@@ -22,6 +22,52 @@ static cEm* l360Second = 0;
 static cPlayer* l360Main = 0;
 static int l360Wait = 0, l360On = -1;
 
+// Segundo controle: copia o mapeamento do jogo para um KEY independente.
+extern u32 Key_type_tbl[2][64];
+static KEY l360Key2 = {};
+static void l360ReadPad2()
+{
+    KEY& k = l360Key2;
+    k.on = 0;
+    bool active = Joy[1].err == 0 && !SpfFlagChk(pG, SPF_KEY);
+    if (active) {
+        for (int i = 0; i < 64; ++i)
+            if (Joy[1].on & Key_type_tbl[pSys->pad_type][i])
+                k.on |= ((u64)1 << i);
+    }
+    const int pairs[][2] = {{0,1},{2,3},{24,25},{27,26},{35,34},{32,33},{14,15},{37,36}};
+    for (unsigned i = 0; i < sizeof(pairs)/sizeof(pairs[0]); ++i) {
+        u64 a = (u64)1 << pairs[i][0], b = (u64)1 << pairs[i][1];
+        if ((k.on & a) && (k.on & b)) k.on &= ~(a | b);
+    }
+    k.trg = (k.old ^ k.on) & k.on;
+    k.rel = (k.old ^ k.on) & k.old;
+    k.old = k.on;
+    k.rep = k.rep2 = 0;
+    for (int i = 0; i < 64; ++i) {
+        u64 bit = (u64)1 << i;
+        if (k.on & bit) {
+            if ((k.trg & bit) || k.rep_timer[i] <= 0) {
+                k.rep |= bit; k.rep_timer[i] = 6;
+            }
+            if ((k.trg & bit) || k.rep2_timer[i] <= 0) {
+                k.rep2 |= bit; k.rep2_timer[i] = 3;
+            }
+            k.rep_timer[i] -= GetSystemVcnt();
+            k.rep2_timer[i] -= GetSystemVcnt();
+        } else {
+            k.rep_timer[i] = 24; k.rep2_timer[i] = 18;
+        }
+    }
+    k.stickX = active ? Joy[1].stickX : 0;
+    k.stickY = active ? Joy[1].stickY : 0;
+    k.substickX = active ? Joy[1].substickX : 0;
+    k.substickY = active ? Joy[1].substickY : 0;
+    k.triggerLeft = active ? Joy[1].triggerLeft : 0;
+    k.triggerRight = active ? Joy[1].triggerRight : 0;
+    k.analogA = k.analogB = 0;
+}
+
 // Chamada uma vez por quadro (cEmMgr::move). Cria o segundo Leon depois que o primeiro existe ha ~3 s.
 static void l360CoopTick()
 {
@@ -68,7 +114,7 @@ rules = [
     ("    dieCheck();\n    RouteCk();\n", "    l360CoopTick();\n    dieCheck();\n    RouteCk();\n"),
     ("        re4_quiet_shot_listen(pEm, 1);\n        pEm->move();\n",
      "        re4_quiet_shot_listen(pEm, 1);\n        if (pEm == l360Second) {\n            cPlayer* l360Sv = pPL;\n"
-     "            pPL = (cPlayer*) pEm;\n            pEm->move();\n            pPL = l360Sv;\n        } else {\n"
+     "            pPL = (cPlayer*) pEm;\n            l360ReadPad2();\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            pEm->move();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
      "            pEm->move();\n        }\n"),
 ]
 for old, new in rules:
