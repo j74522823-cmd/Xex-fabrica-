@@ -68,3 +68,23 @@ s = replace(s, '''    for (int i = 1; i < 4; i++) {
     }''')
 p.write_text(s)
 print("pad2: Xbox second controller routed to GameCube channel 1")
+
+# Export a stable snapshot for the game code; the original game has no global Joy.
+with p.open("a") as f:
+    f.write(r"""
+struct L360PadSnapshot {
+    unsigned int on;
+    int err, stickX, stickY, substickX, substickY, triggerLeft, triggerRight;
+};
+extern "C" void re4_pad2_snapshot(L360PadSnapshot* out)
+{
+    PADStatus status[4] = {};
+    PADRead(status);
+    const PADStatus& p = status[1];
+    out->on = p.button;
+    out->err = p.err;
+    out->stickX = p.stickX; out->stickY = p.stickY;
+    out->substickX = p.substickX; out->substickY = p.substickY;
+    out->triggerLeft = p.triggerLeft; out->triggerRight = p.triggerRight;
+}
+""")
