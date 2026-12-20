@@ -25,14 +25,22 @@ static int l360Wait = 0, l360On = -1;
 // Segundo controle: copia o mapeamento do jogo para um KEY independente.
 extern u32 Key_type_tbl[2][64];
 static KEY l360Key2 = {};
+// Snapshot from the host's second GameCube pad channel.
+struct L360PadSnapshot {
+    unsigned int on;
+    int err, stickX, stickY, substickX, substickY, triggerLeft, triggerRight;
+};
+extern "C" void re4_pad2_snapshot(L360PadSnapshot*);
 static void l360ReadPad2()
 {
+    L360PadSnapshot pad = {};
+    re4_pad2_snapshot(&pad);
     KEY& k = l360Key2;
     k.on = 0;
-    bool active = Joy[1].err == 0 && !SpfFlagChk(pG, SPF_KEY);
+    bool active = pad.err == 0 && !SpfFlagChk(pG, SPF_KEY);
     if (active) {
         for (int i = 0; i < 64; ++i)
-            if (Joy[1].on & Key_type_tbl[pSys->pad_type][i])
+            if (pad.on & Key_type_tbl[pSys->pad_type][i])
                 k.on |= ((u64)1 << i);
     }
     const int pairs[][2] = {{0,1},{2,3},{24,25},{27,26},{35,34},{32,33},{14,15},{37,36}};
@@ -59,12 +67,12 @@ static void l360ReadPad2()
             k.rep_timer[i] = 24; k.rep2_timer[i] = 18;
         }
     }
-    k.stickX = active ? Joy[1].stickX : 0;
-    k.stickY = active ? Joy[1].stickY : 0;
-    k.substickX = active ? Joy[1].substickX : 0;
-    k.substickY = active ? Joy[1].substickY : 0;
-    k.triggerLeft = active ? Joy[1].triggerLeft : 0;
-    k.triggerRight = active ? Joy[1].triggerRight : 0;
+    k.stickX = active ? pad.stickX : 0;
+    k.stickY = active ? pad.stickY : 0;
+    k.substickX = active ? pad.substickX : 0;
+    k.substickY = active ? pad.substickY : 0;
+    k.triggerLeft = active ? pad.triggerLeft : 0;
+    k.triggerRight = active ? pad.triggerRight : 0;
     k.analogA = k.analogB = 0;
 }
 
