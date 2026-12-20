@@ -6,7 +6,7 @@ name: leon360 (compilar o XEX do RE4 de dougieprishpreed)
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/leon360-build.yml']
+    paths: ['.github/workflows/leon360-build.yml', 'mods/**']
 
 permissions:
   contents: read
@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
+      - uses: actions/checkout@v4
+
       - name: Instalar ferramentas do sistema
         run: |
           sudo apt-get update -q
@@ -66,6 +68,8 @@ jobs:
           mkdir -p "$HOME/out"
           python3 tools/prepare.py --ce4 /opt/leon360-xsdk/deps/CubeEvil4-Android --out /opt/leon360-xsdk/work/prep \
             > "$HOME/out/prepare.log" 2>&1 || { echo "prepare falhou"; tail -40 "$HOME/out/prepare.log"; exit 1; }
+          python3 -I "$GITHUB_WORKSPACE/mods/laser_color.py" /opt/leon360-xsdk/work/prep/tree 2>&1 | tee "$HOME/out/mods.log" \
+            || echo "AVISO: a cor da mira nao foi aplicada (veja mods.log); o build segue com a mira original"
           python3 tools/build.py --profile xsdk --stage all -j"$(nproc)" -k 0 \
             > "$HOME/out/build.log" 2>&1 || { echo "build falhou"; tail -60 "$HOME/out/build.log"; exit 1; }
           find /opt/leon360-xsdk/work/build-xsdk -name 'default.xex' -exec cp {} "$HOME/out/" \;
