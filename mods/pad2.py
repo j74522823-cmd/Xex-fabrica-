@@ -46,26 +46,7 @@ void re4_pad_live_second(const Re4CorePad* pad)
 }
 
 u32 PADRead(PADStatus* status)''')
-s = replace(s, '''    for (int i = 1; i < 4; i++) {
-        status[i].err = kNoController;
-    }''', '''    for (int i = 1; i < 4; i++) {
-        status[i].err = kNoController;
-    }
-    {
-        std::lock_guard<std::mutex> lock(g_secondLock);
-        if (g_secondConnected) {
-            status[1].err = 0;
-            status[1].button = g_second.buttons;
-            status[1].stickX = g_second.stickX;
-            status[1].stickY = g_second.stickY;
-            status[1].substickX = g_second.substickX;
-            status[1].substickY = g_second.substickY;
-            status[1].triggerLeft = g_second.triggerL;
-            status[1].triggerRight = g_second.triggerR;
-            status[1].analogA = (g_second.buttons & 0x0100) ? 255 : 0;
-            status[1].analogB = (g_second.buttons & 0x0200) ? 255 : 0;
-        }
-    }''')
+# O canal 1 do PADRead continua SEM controle: o jogo tem telas de debug que leem Joy[1] (menu de debug, camera livre).
 p.write_text(s)
 print("pad2: Xbox second controller routed to GameCube channel 1")
 
@@ -78,13 +59,13 @@ struct L360PadSnapshot {
 };
 extern "C" void re4_pad2_snapshot(L360PadSnapshot* out)
 {
-    PADStatus status[4] = {};
-    PADRead(status);
-    const PADStatus& p = status[1];
-    out->on = p.button;
-    out->err = p.err;
-    out->stickX = p.stickX; out->stickY = p.stickY;
-    out->substickX = p.substickX; out->substickY = p.substickY;
-    out->triggerLeft = p.triggerLeft; out->triggerRight = p.triggerRight;
+    // Direto do segundo controle do Xbox, sem passar por Joy[1] (que o jogo usa para debug).
+    std::lock_guard<std::mutex> lock(g_secondLock);
+    auto dz = [](int v) { return (v > -10 && v < 10) ? 0 : v; };
+    out->on = g_secondConnected ? g_second.buttons : 0;
+    out->err = g_secondConnected ? 0 : -1;
+    out->stickX = dz(g_second.stickX); out->stickY = dz(g_second.stickY);
+    out->substickX = dz(g_second.substickX); out->substickY = dz(g_second.substickY);
+    out->triggerLeft = g_second.triggerL; out->triggerRight = g_second.triggerR;
 }
 """)
