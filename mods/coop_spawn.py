@@ -17,6 +17,7 @@ em = tree / "src" / "game" / "em.cpp"
 HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GPL-3.0-ou-posterior)
 #pragma once
 #include <stdlib.h>
+#include "pad.h"
 extern "C" void re4_log(const char* fmt, ...);
 static cEm* l360Second = 0;
 static cPlayer* l360Main = 0;
