@@ -62,7 +62,6 @@ jobs:
             bash console/xsdk/deps.sh 2>&1 | tee "$HOME/deps.log"
 
       - name: Preparar fontes e compilar
-        continue-on-error: true
         run: |
           set -e -o pipefail
           cd "$HOME/leon360"
@@ -74,7 +73,7 @@ jobs:
           python3 -I "$GITHUB_WORKSPACE/mods/coop_spawn.py" /opt/leon360-xsdk/work/prep/tree 2>&1 | tee -a "$HOME/out/mods.log"
           python3 -I "$GITHUB_WORKSPACE/mods/pad2.py" /opt/leon360-xsdk/work/prep "$HOME/leon360" 2>&1 | tee -a "$HOME/out/mods.log"
           python3 tools/build.py --profile xsdk --stage all -j"$(nproc)" -k 0 \
-            > "$HOME/out/build.log" 2>&1 || { echo "build falhou"; tail -60 "$HOME/out/build.log"; exit 1; }
+            > "$HOME/out/build.log" 2>&1 || { echo "build falhou"; grep -n -B 3 -A 5 -E 'error:|FAILED:|undefined reference' "$HOME/out/build.log" | head -100 || true; tail -30 "$HOME/out/build.log"; exit 1; }
           find /opt/leon360-xsdk/work/build-xsdk -name 'default.xex' -exec cp {} "$HOME/out/" \;
           find /opt/leon360-xsdk/work/build-xsdk -name 'leon360.elf' -exec cp {} "$HOME/out/" \;
 
