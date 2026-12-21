@@ -22,7 +22,8 @@ HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GP
 #include "joy.h"
 #include "math_sub_decl.h"
 extern "C" void re4_log(const char* fmt, ...);
-static cEm* l360Second = 0;
+cEm* l360Second = 0;   // usado tambem por pl_wep.cpp (mira)
+JOY l360Joy2;          // 'Joy' do segundo controle, lido pela mira do segundo Leon
 static cPlayer* l360Main = 0;
 static int l360Wait = 0, l360On = -1;
 
@@ -91,6 +92,39 @@ static void l360ReadPad2()
         } else {
             k.rep_timer[i] = 24; k.rep2_timer[i] = 18;
         }
+    }
+    {
+        u32 jon = 0;
+        if (active) {
+            jon = pad.on;
+            if (pad.triggerLeft > 30) jon |= JOY_L;
+            if (pad.triggerRight > 30) jon |= JOY_R;
+            float jx = (float) pad.stickX, jy = (float) pad.stickY;
+            float jang = -atan2f(jx, jy);
+            if (jx * jx + jy * jy > 30.0f * 30.0f) {
+                if (jang < 0.0f) {
+                    if (jang > -DEG(70.0f)) jon |= JOY_SUP;
+                    if (jang < -DEG(110.0f)) jon |= JOY_SDOWN;
+                    if (jang < -DEG(30.0f) && jang > -DEG(150.0f)) jon |= JOY_SLEFT;
+                } else {
+                    if (jang < DEG(70.0f)) jon |= JOY_SUP;
+                    if (jang > DEG(110.0f)) jon |= JOY_SDOWN;
+                    if (jang > DEG(30.0f) && jang < DEG(150.0f)) jon |= JOY_SRIGHT;
+                }
+            }
+            if (pad.substickX < -10) jon |= JOY_SSLEFT; else if (pad.substickX > 10) jon |= JOY_SSRIGHT;
+            if (pad.substickY < -10) jon |= JOY_SSDOWN; else if (pad.substickY > 10) jon |= JOY_SSUP;
+        }
+        l360Joy2.old = l360Joy2.on;
+        l360Joy2.on = jon;
+        l360Joy2.trg = (l360Joy2.old ^ jon) & jon;
+        l360Joy2.rel = (l360Joy2.old ^ jon) & l360Joy2.old;
+        l360Joy2.stickX = active ? pad.stickX : 0;
+        l360Joy2.stickY = active ? pad.stickY : 0;
+        l360Joy2.substickX = active ? pad.substickX : 0;
+        l360Joy2.substickY = active ? pad.substickY : 0;
+        l360Joy2.triggerLeft = active ? pad.triggerLeft : 0;
+        l360Joy2.triggerRight = active ? pad.triggerRight : 0;
     }
     k.stickX = active ? pad.stickX : 0;
     k.stickY = active ? pad.stickY : 0;
@@ -169,4 +203,32 @@ for old, new in rules:
     text = text.replace(old, new)
 em.write_text(text)
 (tree / "src" / "game" / "l360_coop.h").write_text(HEADER)
+
+JOY2 = r'''// Jojo Engine: mira do segundo Leon (modificacao do leon360/CubeEvil4; GPL-3.0-ou-posterior)
+#pragma once
+#include "joy.h"
+extern cEm* l360Second;
+extern JOY l360Joy2;
+static inline JOY* l360AimJoy()
+{
+    return (l360Second && (cEm*) pPL == l360Second) ? &l360Joy2 : &Joy[0];
+}
+'''
+(tree / "src" / "game" / "l360_joy2.h").write_text(JOY2)
+wep = tree / "src" / "game" / "pl_wep.cpp"
+wt = wep.read_text()
+wl = wt.split("\n")
+last = max(i for i, l in enumerate(wl) if l.startswith("#include"))
+wl.insert(last + 1, '#include "l360_joy2.h"')
+wt = "\n".join(wl)
+start = wt.index("void PlWepLockCtrl(cModel* plm)")
+end = wt.index("\n}\n", start)
+body = wt[start:end].replace("Joy[0]", "(*l360AimJoy())")
+wt = wt[:start] + body + wt[end:]
+lm = "    if (Joy[0].on & 0xF0000) {\n        m_LockTime = 0;"
+if wt.count(lm) != 1:
+    sys.exit("coop_spawn: lockMove nao achado")
+wt = wt.replace(lm, "    if ((*l360AimJoy()).on & 0xF0000) {\n        m_LockTime = 0;")
+wep.write_text(wt)
+print("coop_spawn: mira do segundo Leon le o segundo controle")
 print("coop_spawn: segundo Leon ligado ao laco de personagens (RE4_COOP=1)")
