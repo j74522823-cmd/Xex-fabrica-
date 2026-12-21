@@ -211,36 +211,9 @@ static void l360InvSwapOut()
     }
 }
 
-// A arma na mao e uma so para os dois (um modulo carregado). A maleta que nao esta ativa passa a ter
-// armada a arma igual a carregada; se nao tiver, fica de maos vazias.
-static void l360InvSyncInactive()
-{
-    if (!l360InvReady || l360InvSwapped) {
-        return;
-    }
-    u8 lp = pG->weapon_lv_power, ls = pG->weapon_lv_speed, lr = pG->weapon_lv_reload, lb = pG->weapon_lv_blt;
-    l360InvSwap();
-    cItem* pick = 0;
-    for (int i = 0; i < ItemMgr.m_array_num; i++) {
-        cItem* it = ItemMgr.at(i);
-        if (!it || !(it->flags & 1) || it->num == 0 || itemType(it->id) != 1) {
-            continue;
-        }
-        if (WeaponId2WeaponNo(it->id) == pG->weapon_no && WeaponId2WeaponType(it->id) == pG->weapon_type) {
-            pick = it;
-            break;
-        }
-    }
-    if (ItemMgr.weapon() != pick) {
-        ItemMgr.arm(pick);
-        re4_log("coop: maleta inativa acompanhou a arma (%s)", pick ? "achou igual" : "maos vazias");
-    }
-    l360InvSwap();
-    pG->weapon_lv_power = lp;
-    pG->weapon_lv_speed = ls;
-    pG->weapon_lv_reload = lr;
-    pG->weapon_lv_blt = lb;
-}
+// Experimento v28: nao forcar a arma da maleta inativa a acompanhar a ativa.
+// O modulo de arma ainda e global; independencia completa nao garantida.
+static void l360InvSyncInactive() {}
 
 // sscrn.cpp: controle 2 abriu a maleta -> a tela usa a maleta dele.
 void l360InvSubEnter()
