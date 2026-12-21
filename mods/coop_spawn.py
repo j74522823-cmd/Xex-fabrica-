@@ -207,7 +207,7 @@ void l360SecondActions(cEm* e, int mainAct)
     if (!ActBtn.isActive() && !SpfFlagChk(pG, SPF_SCE_AT) && !StaFlagChk(pG, STA_DIEDEMO)) {
         sceAtCheck_main(e, 1);   // areas de cena/itens contra o segundo Leon (mesmo teste que o Leon 1 faz)
         ActBtn.move();           // mostra o aviso e executa se o controle 2 apertou A
-        if (l360Joy2.trg & PAD_BUTTON_A) {
+        if (l360Joy2.trg & 0x100) {   // 0x100 = botao A do GameCube
             l360PickWin = 150;   // ~5 s: tempo da animacao ate a tela do item abrir
         }
     }
