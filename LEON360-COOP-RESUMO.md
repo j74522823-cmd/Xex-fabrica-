@@ -22,7 +22,8 @@ Para passar a outra IA. Detalhes completos: `LEON360-COOP-ESTADO.md` (mesmo repo
 - Para testar um mod localmente: `python3 tools/prepare.py --ce4 <CubeEvil4 no commit do deps.txt> --out <dir>` e rodar o mod em `<dir>/tree`. Compilar de verdade so no Actions (sem GCC PowerPC local).
 
 ## Pendente / ideias (ordem sugerida)
-1. Testar a mira do 2o Leon (ultimo build, run 50712924460): lados e cima/baixo.
+1. (feito, usuario confirmou "mira perfeita") mira do 2o Leon, run 50712924460.
+1b. Morte: quando o Leon 1 morre e volta ao checkpoint a sala e refeita, `pPL` muda e o tick recria o 2o Leon depois de ~90 quadros (esperado funcionar, ainda NAO testado). Se o 2o Leon morrer/sumir sozinho, hoje nao volta; ideia: `RE4_COOP_RESPAWN=1` recria depois de alguns segundos (e `0` = modo realista). O 2o Leon nao e alvo dos inimigos e usa a vida compartilhada `pG->pl_life`.
 2. Camera: so existe uma (`CamCtrl`, `cam_qfps.cpp` usa `pPL`, `Key.substick`); alterna quando os Leons ficam perto. Emprestar a camera de mira a quem esta mirando, antes de tela dividida.
 3. Inimigos reconhecerem o 2o Leon (hoje so miram `pPL`; usuario gosta do modo "ghost"; ideia: opcao `RE4_COOP_ENEMIES`; comecar pelo ganado comum, grupos se dividindo entre os dois).
 4. Inventario e vida proprios do 2o Leon (estado global `pG`; telas de inventario so leem `Joy[0]`).
