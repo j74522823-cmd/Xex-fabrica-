@@ -57,15 +57,38 @@ struct L360PadSnapshot {
     unsigned int on;
     int err, stickX, stickY, substickX, substickY, triggerLeft, triggerRight;
 };
+static void l360ClampStick(int& px, int& py, int max, int xy, int min)
+{
+    int x = px, y = py, signX = 1, signY = 1;
+    if (x < 0) { signX = -1; x = -x; }
+    if (y < 0) { signY = -1; y = -y; }
+    x = x <= min ? 0 : x - min;
+    y = y <= min ? 0 : y - min;
+    if (x == 0 && y == 0) { px = py = 0; return; }
+    int d = (xy * y <= xy * x) ? xy * x + (max - xy) * y : xy * y + (max - xy) * x;
+    if (xy * max < d) { x = xy * max * x / d; y = xy * max * y / d; }
+    px = signX * x;
+    py = signY * y;
+}
+static int l360ClampTrigger(int v)
+{
+    if (v <= 30) return 0;
+    if (v > 180) v = 180;
+    return v - 30;
+}
 extern "C" void re4_pad2_snapshot(L360PadSnapshot* out)
 {
     // Direto do segundo controle do Xbox, sem passar por Joy[1] (que o jogo usa para debug).
     std::lock_guard<std::mutex> lock(g_secondLock);
-    auto dz = [](int v) { return (v > -10 && v < 10) ? 0 : v; };
     out->on = g_secondConnected ? g_second.buttons : 0;
     out->err = g_secondConnected ? 0 : -1;
-    out->stickX = dz(g_second.stickX); out->stickY = dz(g_second.stickY);
-    out->substickX = dz(g_second.substickX); out->substickY = dz(g_second.substickY);
-    out->triggerLeft = g_second.triggerL; out->triggerRight = g_second.triggerR;
+    // Mesma zona morta e octogono do controle 1 (valores do PADClamp do GameCube).
+    int sx = g_second.stickX, sy = g_second.stickY, cx = g_second.substickX, cy = g_second.substickY;
+    l360ClampStick(sx, sy, 72, 40, 15);
+    l360ClampStick(cx, cy, 59, 31, 15);
+    out->stickX = sx; out->stickY = sy;
+    out->substickX = cx; out->substickY = cy;
+    out->triggerLeft = l360ClampTrigger(g_second.triggerL);
+    out->triggerRight = l360ClampTrigger(g_second.triggerR);
 }
 """)

@@ -34,6 +34,7 @@ static int l360Respawn = 1;
 extern u32 Key_type_tbl[2][64];
 KEY l360Key2 = {};
 int l360SubOwner = 0;   // 0 = controle 1 manda na maleta, 2 = controle 2
+int l360ItemOwner = 0;  // 1 = o item na tela foi pego pelo controle 2
 // Snapshot from the host's second GameCube pad channel.
 struct L360PadSnapshot {
     unsigned int on;
@@ -46,7 +47,8 @@ void l360ReadPad2()
     re4_pad2_snapshot(&pad);
     KEY& k = l360Key2;
     k.on = 0;
-    bool active = pad.err == 0 && !SpfFlagChk(pG, SPF_KEY);
+    // Nas telas do controle 2 o bloqueio de botoes do jogo (SPF_KEY) nao pode zerar ele.
+    bool active = pad.err == 0 && (!SpfFlagChk(pG, SPF_KEY) || l360ItemOwner || l360SubOwner == 2);
     if (active) {
         // Mesma conta que PadRead (pad.cpp) faz para o controle 1: gatilhos e direcoes do analogico viram bits.
         u32 on = pad.on;
@@ -198,18 +200,12 @@ static void l360CoopTick()
 // Coop: o segundo Leon tambem pega itens e usa o botao de acao (portas, itens, etc.).
 // Roda DEPOIS do move() dele, com pPL e Key trocados. So se o Leon 1 nao tem prompt ativo neste quadro
 // (o botao de acao e um so no jogo). mainAct = STA_PL_ACTION do Leon 1, restaurado no fim.
-static int l360PickWin = 0;     // quadros em que o controle 2 pode assumir a tela do item
-static int l360PickPaused = 0;  // a tela ja abriu (o jogo parou de mover os personagens)
-static int l360Idle = 0;        // quadros desde o ultimo move() do segundo Leon
+static int l360PickWin = 0;     // quadros desde o A do controle 2 em que um item dele ainda pode abrir
 void l360SecondActions(cEm* e, int mainAct)
 {
-    l360Idle = 0;
     if (!ActBtn.isActive() && !SpfFlagChk(pG, SPF_SCE_AT) && !StaFlagChk(pG, STA_DIEDEMO)) {
         sceAtCheck_main(e, 1);   // areas de cena/itens contra o segundo Leon (mesmo teste que o Leon 1 faz)
         ActBtn.move();           // mostra o aviso e executa se o controle 2 apertou A
-        if (l360Joy2.trg & 0x100) {   // 0x100 = botao A do GameCube
-            l360PickWin = 150;   // ~5 s: tempo da animacao ate a tela do item abrir
-        }
     }
     if (mainAct) {
         StaFlagOn(pG, STA_PL_ACTION);
@@ -223,25 +219,32 @@ void l360PadHook()
 {
     if (!l360Second) {
         l360SubOwner = 0;
-        l360PickWin = l360PickPaused = 0;
+        l360PickWin = l360ItemOwner = 0;
         return;
     }
     l360ReadPad2();
-    if (++l360Idle >= 2) {       // jogo parado numa tela (item, maleta, pausa...)
+    // Quem apertou A por ultimo (0x100 = botao A do GameCube) e o dono do proximo item.
+    if (Joy[0].trg & 0x100) {
+        l360PickWin = 0;
+    }
+    if (l360Joy2.trg & 0x100) {
+        l360PickWin = 150;   // ~5 s: tempo da animacao ate a tela do item abrir
+    }
+    if (!StaFlagChk(pG, STA_ITEM_GET)) {
+        l360ItemOwner = 0;
         if (l360PickWin > 0) {
-            if (!l360PickPaused) {
-                re4_log("coop: tela aberta apos A do controle 2; ele pode confirmar");
-                l360PickPaused = 1;
-            }
-            if (!Key.on) {       // o controle 1 continua tendo prioridade
-                Key = l360Key2;
-                return;
-            }
+            --l360PickWin;
         }
-    } else if (l360PickPaused) {
-        l360PickWin = l360PickPaused = 0;
-    } else if (l360PickWin > 0) {
-        --l360PickWin;
+    } else if (!l360ItemOwner && l360PickWin > 0) {
+        l360ItemOwner = 1;
+        re4_log("coop: item do controle 2; ele pode confirmar");
+    }
+    if (l360ItemOwner && !Key.on) {   // o controle 1 continua tendo prioridade
+        Key = l360Key2;
+        // A maleta le B (0x200) e Z (0x10) direto de Joy[0].
+        Joy[0].on |= l360Joy2.on & 0x210;
+        Joy[0].trg |= l360Joy2.trg & 0x210;
+        return;
     }
     if (l360SubOwner == 2) {
         Key = l360Key2;   // maleta aberta pelo controle 2: ele navega
