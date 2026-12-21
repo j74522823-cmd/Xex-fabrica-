@@ -26,6 +26,7 @@ cEm* l360Second = 0;   // usado tambem por pl_wep.cpp (mira)
 JOY l360Joy2;          // 'Joy' do segundo controle, lido pela mira do segundo Leon
 static cPlayer* l360Main = 0;
 static int l360Wait = 0, l360On = -1;
+static int l360Respawn = 1;
 
 // Segundo controle: copia o mapeamento do jogo para um KEY independente.
 extern u32 Key_type_tbl[2][64];
@@ -147,6 +148,8 @@ static void l360CoopTick()
     if (l360On < 0) {
         const char* s = getenv("RE4_COOP");
         l360On = (s && s[0] == '1') ? 1 : 0;
+        const char* r = getenv("RE4_COOP_RESPAWN");
+        l360Respawn = !(r && r[0] == '0');
         re4_log("coop: %s (RE4_COOP)", l360On ? "ligado" : "desligado");
     }
     if (!l360On) {
@@ -156,6 +159,12 @@ static void l360CoopTick()
         l360Main = pPL;
         l360Second = 0;
         l360Wait = 0;
+    }
+    if (pPL && l360Second && !l360Second->isAlive()) {  // o segundo Leon morreu ou foi removido
+        re4_log("coop: segundo Leon morreu/sumiu (principal em %d,%d); respawn %s", (int) pPL->pos.x, (int) pPL->pos.z,
+                l360Respawn ? "em ~5 s" : "desligado (modo realista)");
+        l360Second = 0;
+        l360Wait = l360Respawn ? 90 - 150 : -1000000;
     }
     if (!pPL || l360Second) {
         return;
