@@ -218,8 +218,10 @@ static void l360InvSyncInactive() {}
 // sscrn.cpp: controle 2 abriu a maleta -> a tela usa a maleta dele.
 void l360InvSubEnter()
 {
-    if (l360InvReady && !l360InvSwapped) {
-        l360InvSwap();
+    if (l360InvReady) {
+        // A tela pode abrir enquanto o segundo Leon ja esta com a maleta ativa.
+        // Registra a posse tambem nesse caso, sem trocar duas vezes.
+        if (!l360InvSwapped) l360InvSwap();
         l360InvSubSwap = 1;
         re4_log("coop: tela da maleta usando a maleta do segundo Leon");
     }
