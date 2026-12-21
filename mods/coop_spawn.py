@@ -21,6 +21,7 @@ HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GP
 #include "pad.h"
 #include "joy.h"
 #include "math_sub_decl.h"
+#include "pl_wep.h"
 extern "C" void re4_log(const char* fmt, ...);
 cEm* l360Second = 0;   // usado tambem por pl_wep.cpp (mira)
 JOY l360Joy2;          // 'Joy' do segundo controle, lido pela mira do segundo Leon
@@ -166,6 +167,23 @@ static void l360CoopTick()
                 l360Respawn ? "em ~5 s" : "desligado (modo realista)");
         l360Second = 0;
         l360Wait = l360Respawn ? 90 - 150 : -1000000;
+    }
+    if (pPL && l360Second) {
+        // Arma: o jogo recarrega o modulo da arma so para o Leon principal (maleta, continue...).
+        // O segundo Leon ficaria com a tabela de movimentos do modulo antigo; entao refazemos a dele.
+        static void (*l360LastFn)(cModel*) = 0;
+        static int l360LastNo = -1, l360LastType = -1;
+        if (WeaponInitFunc && (WeaponInitFunc != l360LastFn || pG->weapon_no != l360LastNo || pG->weapon_type != l360LastType)) {
+            re4_log("coop: arma mudou (no %d tipo %d, antes %d/%d); segundo Leon refaz a tabela da arma", (int) pG->weapon_no,
+                    (int) pG->weapon_type, l360LastNo, l360LastType);
+            if (l360LastFn && WeaponInitFunc != l360LastFn) {
+                ((cPlayer*) l360Second)->weaponInit();
+                re4_log("coop: weaponInit do segundo Leon ok");
+            }
+            l360LastFn = WeaponInitFunc;
+            l360LastNo = pG->weapon_no;
+            l360LastType = pG->weapon_type;
+        }
     }
     if (!pPL || l360Second) {
         return;
