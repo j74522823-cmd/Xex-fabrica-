@@ -206,7 +206,7 @@ static void l360InvSwapIn()
 
 static void l360InvSwapOut()
 {
-    if (l360InvReady && l360InvSwapped && !l360InvHold) {
+    if (l360InvReady && l360InvSwapped && !l360InvHold && !l360InvSubSwap) {
         l360InvSwap();
     }
 }
