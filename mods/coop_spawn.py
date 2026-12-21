@@ -22,6 +22,9 @@ HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GP
 #include "joy.h"
 #include "math_sub_decl.h"
 #include "pl_wep.h"
+#include "item.h"
+#include "act_btn.h"
+#include "sce_at.h"
 extern "C" void re4_log(const char* fmt, ...);
 cEm* l360Second = 0;   // usado tambem por pl_wep.cpp (mira)
 JOY l360Joy2;          // 'Joy' do segundo controle, lido pela mira do segundo Leon
@@ -144,6 +147,69 @@ void l360ReadPad2()
     }
 }
 
+// Troca rapida de arma pelo D-pad (qualquer um dos dois controles).
+// cima = pistola, direita = shotgun, baixo = rifle, esquerda = metralhadora/magnum.
+// Equipa a proxima arma daquele tipo que esta na maleta (apertar de novo passa para a seguinte).
+static int l360WepGroup(int no)
+{
+    if (no >= 1 && no <= 6) return 0;
+    if (no == 7 || no == 8) return 1;
+    if (no == 9 || no == 10) return 2;
+    if (no == 11 || no == 12 || no == 15) return 3;
+    return -1;
+}
+
+static void l360DpadEquip(int g)
+{
+    cItem* cand[32];
+    int n = 0, cur = -1;
+    for (int i = 0; i < ItemMgr.m_array_num && n < 32; i++) {
+        cItem* it = ItemMgr.at(i);
+        if (!it || !(it->flags & 1) || it->num == 0 || itemType(it->id) != 1) {
+            continue;
+        }
+        int no = WeaponId2WeaponNo(it->id);
+        if (no == 0xFF || l360WepGroup(no) != g) {
+            continue;
+        }
+        if (it == ItemMgr.weapon()) {
+            cur = n;
+        }
+        cand[n++] = it;
+    }
+    if (n == 0) {
+        re4_log("coop: D-pad %d: nenhuma arma desse tipo na maleta", g);
+        return;
+    }
+    cItem* pick = cand[(cur + 1) % n];
+    if (pick == ItemMgr.weapon()) {
+        return;
+    }
+    if (!ItemMgr.arm(pick)) {
+        re4_log("coop: D-pad %d: arm() recusou a arma 0x%x", g, (unsigned) pick->id);
+        return;
+    }
+    int no = WeaponId2WeaponNo(ItemMgr.weaponId());
+    int type = WeaponId2WeaponType(ItemMgr.weaponId());
+    re4_log("coop: D-pad %d: equipando arma id 0x%x (no %d tipo %d)", g, (unsigned) pick->id, no, type);
+    pPL->weaponRelease();
+    pPL->weaponLoad(no, type);
+    pG->bullet_type = pick->getBulletType();
+    pPL->weaponInit();
+}
+
+static void l360DpadTick()
+{
+    if (!pPL || pG->pl_type == 1 || StaFlagChk(pG, STA_DIEDEMO) || SpfFlagChk(pG, SPF_SCE_AT) || ActBtn.isActive()) {
+        return;
+    }
+    unsigned t = (unsigned) (Key.trg | l360Key2.trg);
+    if (t & JOY_UP) l360DpadEquip(0);
+    else if (t & JOY_RIGHT) l360DpadEquip(1);
+    else if (t & JOY_DOWN) l360DpadEquip(2);
+    else if (t & JOY_LEFT) l360DpadEquip(3);
+}
+
 // Chamada uma vez por quadro (cEmMgr::move). Cria o segundo Leon depois que o primeiro existe ha ~3 s.
 static void l360CoopTick()
 {
@@ -157,6 +223,7 @@ static void l360CoopTick()
     if (!l360On) {
         return;
     }
+    l360DpadTick();
     if (pPL != l360Main) {  // sala nova: o grupo de personagens foi refeito
         l360Main = pPL;
         l360Second = 0;
