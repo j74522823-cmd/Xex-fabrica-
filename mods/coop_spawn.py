@@ -22,6 +22,8 @@ HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GP
 #include "joy.h"
 #include "math_sub_decl.h"
 #include "pl_wep.h"
+#include "item.h"
+#include <string.h>
 extern "C" void re4_log(const char* fmt, ...);
 cEm* l360Second = 0;   // usado tambem por pl_wep.cpp (mira)
 JOY l360Joy2;          // 'Joy' do segundo controle, lido pela mira do segundo Leon
@@ -144,6 +146,115 @@ void l360ReadPad2()
     }
 }
 
+// ---- Maleta propria do segundo Leon (copia da maleta do primeiro, criada quando ele nasce) ----
+// O jogo tem um unico ItemMgr global; trocamos o conteudo dele pelo da maleta do segundo Leon enquanto
+// ele age (move) e enquanto o controle 2 esta com a tela da maleta aberta.
+static char l360InvBuf[sizeof(cItemMgr)] __attribute__((aligned(16)));
+static int l360InvReady = 0, l360InvSwapped = 0, l360InvSubSwap = 0, l360InvOn = -1;
+
+static void l360InvSwap()
+{
+    char tmp[sizeof(cItemMgr)] __attribute__((aligned(16)));
+    memcpy(tmp, &ItemMgr, sizeof(cItemMgr));
+    memcpy((void*) &ItemMgr, l360InvBuf, sizeof(cItemMgr));
+    memcpy(l360InvBuf, tmp, sizeof(cItemMgr));
+    l360InvSwapped ^= 1;
+}
+
+static void l360InvEnsure()
+{
+    if (l360InvOn < 0) {
+        const char* v = getenv("RE4_COOP_INV");
+        l360InvOn = !(v && v[0] == '0');
+    }
+    if (!l360InvOn || l360InvReady || l360InvSwapped || ItemMgr.m_array_num <= 0 || !ItemMgr.m_pItem) {
+        return;
+    }
+    int n = ItemMgr.m_array_num;
+    int idx = ItemMgr.searchAt(ItemMgr.weapon());
+    cItem* arr = (cItem*) malloc(n * sizeof(cItem));
+    if (!arr) {
+        re4_log("coop: sem memoria para a maleta do segundo Leon");
+        l360InvOn = 0;
+        return;
+    }
+    memcpy(arr, ItemMgr.m_pItem, n * sizeof(cItem));
+    memcpy(l360InvBuf, (void*) &ItemMgr, sizeof(cItemMgr));
+    cItemMgr* c = (cItemMgr*) l360InvBuf;
+    c->m_pItem = arr;
+    c->m_pNew = 0;
+    l360InvReady = 1;
+    l360InvSwap();  // maleta do segundo Leon ativa
+    ItemMgr.arm(idx >= 0 ? ItemMgr.at(idx) : 0);
+    l360InvSwap();
+    re4_log("coop: maleta propria do segundo Leon criada (%d espacos, arma no indice %d)", n, idx);
+}
+
+static void l360InvSwapIn()
+{
+    if (l360InvReady && !l360InvSwapped) {
+        l360InvSwap();
+    }
+}
+
+static void l360InvSwapOut()
+{
+    if (l360InvReady && l360InvSwapped) {
+        l360InvSwap();
+    }
+}
+
+// A arma na mao e uma so para os dois (um modulo carregado). A maleta que nao esta ativa passa a ter
+// armada a arma igual a carregada; se nao tiver, fica de maos vazias.
+static void l360InvSyncInactive()
+{
+    if (!l360InvReady || l360InvSwapped) {
+        return;
+    }
+    u8 lp = pG->weapon_lv_power, ls = pG->weapon_lv_speed, lr = pG->weapon_lv_reload, lb = pG->weapon_lv_blt;
+    l360InvSwap();
+    cItem* pick = 0;
+    for (int i = 0; i < ItemMgr.m_array_num; i++) {
+        cItem* it = ItemMgr.at(i);
+        if (!it || !(it->flags & 1) || it->num == 0 || itemType(it->id) != 1) {
+            continue;
+        }
+        if (WeaponId2WeaponNo(it->id) == pG->weapon_no && WeaponId2WeaponType(it->id) == pG->weapon_type) {
+            pick = it;
+            break;
+        }
+    }
+    if (ItemMgr.weapon() != pick) {
+        ItemMgr.arm(pick);
+        re4_log("coop: maleta inativa acompanhou a arma (%s)", pick ? "achou igual" : "maos vazias");
+    }
+    l360InvSwap();
+    pG->weapon_lv_power = lp;
+    pG->weapon_lv_speed = ls;
+    pG->weapon_lv_reload = lr;
+    pG->weapon_lv_blt = lb;
+}
+
+// sscrn.cpp: controle 2 abriu a maleta -> a tela usa a maleta dele.
+void l360InvSubEnter()
+{
+    if (l360InvReady && !l360InvSwapped) {
+        l360InvSwap();
+        l360InvSubSwap = 1;
+        re4_log("coop: tela da maleta usando a maleta do segundo Leon");
+    }
+}
+
+// sscrn.cpp: a tela fechou (a arma ja foi recarregada com a maleta ativa) -> volta a maleta do primeiro.
+void l360InvSubExit()
+{
+    if (l360InvSubSwap) {
+        l360InvSubSwap = 0;
+        l360InvSwapOut();
+    }
+    l360InvSyncInactive();
+}
+
 // Chamada uma vez por quadro (cEmMgr::move). Cria o segundo Leon depois que o primeiro existe ha ~3 s.
 static void l360CoopTick()
 {
@@ -171,6 +282,7 @@ static void l360CoopTick()
     if (pPL && l360Second) {
         // Arma: o jogo recarrega o modulo da arma so para o Leon principal (maleta, continue...).
         // O segundo Leon ficaria com a tabela de movimentos do modulo antigo; entao refazemos a dele.
+        l360InvEnsure();
         static void (*l360LastFn)(cModel*) = 0;
         static int l360LastNo = -1, l360LastType = -1;
         if (WeaponInitFunc && (WeaponInitFunc != l360LastFn || pG->weapon_no != l360LastNo || pG->weapon_type != l360LastType)) {
@@ -181,6 +293,7 @@ static void l360CoopTick()
                 re4_log("coop: weaponInit do segundo Leon ok");
             }
             l360LastFn = WeaponInitFunc;
+            l360InvSyncInactive();
             l360LastNo = pG->weapon_no;
             l360LastType = pG->weapon_type;
         }
@@ -235,6 +348,7 @@ void l360SubClaim()
         Key.trg |= (l360Key2.trg & 0x300000);
         l360SubOwner = 2;
         re4_log("coop: controle 2 abriu a maleta/mapa");
+        l360InvSubEnter();
     }
 }
 '''
@@ -249,7 +363,7 @@ rules = [
     ("    dieCheck();\n    RouteCk();\n", "    l360CoopTick();\n    dieCheck();\n    RouteCk();\n"),
     ("        re4_quiet_shot_listen(pEm, 1);\n        pEm->move();\n",
      "        re4_quiet_shot_listen(pEm, 1);\n        if (pEm == l360Second) {\n            cPlayer* l360Sv = pPL;\n"
-     "            pPL = (cPlayer*) pEm;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            pEm->move();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
+     "            pPL = (cPlayer*) pEm;\n            KEY l360SavedKey = Key;\nKey = l360Key2;\n            l360InvSwapIn();\n            pEm->move();\n            l360InvSwapOut();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
      "            pEm->move();\n        }\n"),
 ]
 for old, new in rules:
@@ -289,7 +403,7 @@ print("coop_spawn: mira do segundo Leon le o segundo controle")
 
 (tree / "src" / "game" / "l360_decl.h").write_text(
     "// Jojo Engine (GPL-3.0-ou-posterior; modificacao do leon360/CubeEvil4)\n#pragma once\n"
-    "void l360PadHook();\nvoid l360SubClaim();\nextern int l360SubOwner;\n")
+    "void l360PadHook();\nvoid l360SubClaim();\nvoid l360InvSubExit();\nextern int l360SubOwner;\n")
 
 
 def patch_file(name, rules):
@@ -311,6 +425,7 @@ patch_file("sscrn.cpp", [
     ("    if (pPL->subScrCheck() == 1) {\n        wk->wait_cnt--;",
      "    l360SubOwner = 0;\n    if (pPL->subScrCheck() == 1) {\n        wk->wait_cnt--;"),
     ("        wk->wait_cnt = 0;\n        if (Key.trg & 0x100000) {", "        wk->wait_cnt = 0;\n        l360SubClaim();\n        if (Key.trg & 0x100000) {"),
+    ("            TaskSignal(0);\n            SndSubScreenExit();\n", "            l360InvSubExit();\n            TaskSignal(0);\n            SndSubScreenExit();\n"),
 ])
 print("coop_spawn: maleta/mapa podem ser abertas pelo controle 2")
 print("coop_spawn: segundo Leon ligado ao laco de personagens (RE4_COOP=1)")
