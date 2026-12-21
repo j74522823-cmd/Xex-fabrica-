@@ -304,6 +304,20 @@ static void l360DpadTick()
     if (doSegundo) l360InvSwapOut();
 }
 
+// Diagnostico v31: observa o estado global sem alterar a arma ou a maleta.
+static void l360TraceWeapon(int owner)
+{
+    static int lastNo[2] = {-1, -1};
+    static int lastType[2] = {-1, -1};
+    int no = pG->weapon_no, type = pG->weapon_type;
+    if (lastNo[owner] != no || lastType[owner] != type) {
+        re4_log("coop-wep: %s no=%d type=%d (antes %d/%d)",
+                owner ? "P2" : "P1", no, type, lastNo[owner], lastType[owner]);
+        lastNo[owner] = no;
+        lastType[owner] = type;
+    }
+}
+
 // Chamada uma vez por quadro (cEmMgr::move). Cria o segundo Leon depois que o primeiro existe ha ~3 s.
 static void l360CoopTick()
 {
@@ -318,6 +332,7 @@ static void l360CoopTick()
         return;
     }
     l360DpadTick();
+    if (pPL) l360TraceWeapon(0);
     if (pPL != l360Main) {  // sala nova: o grupo de personagens foi refeito
         l360Main = pPL;
         l360Second = 0;
@@ -479,7 +494,7 @@ rules = [
     ("    dieCheck();\n    RouteCk();\n", "    l360CoopTick();\n    dieCheck();\n    RouteCk();\n"),
     ("        re4_quiet_shot_listen(pEm, 1);\n        pEm->move();\n",
      "        re4_quiet_shot_listen(pEm, 1);\n        if (pEm == l360Second) {\n            cPlayer* l360Sv = pPL;\n"
-     "            pPL = (cPlayer*) pEm;\n            int l360MainAct = StaFlagChk(pG, STA_PL_ACTION) ? 1 : 0;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            l360InvSwapIn();\n            pEm->move();\n            l360SecondActions(pEm, l360MainAct);\n            l360InvSwapOut();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
+     "            pPL = (cPlayer*) pEm;\n            int l360MainAct = StaFlagChk(pG, STA_PL_ACTION) ? 1 : 0;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            l360InvSwapIn();\n            l360TraceWeapon(1);\n            pEm->move();\n            l360TraceWeapon(1);\n            l360SecondActions(pEm, l360MainAct);\n            l360InvSwapOut();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
      "            pEm->move();\n        }\n"),
 ]
 for old, new in rules:
