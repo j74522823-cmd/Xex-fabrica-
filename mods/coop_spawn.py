@@ -17,7 +17,10 @@ em = tree / "src" / "game" / "em.cpp"
 HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GPL-3.0-ou-posterior)
 #pragma once
 #include <stdlib.h>
+#include <math.h>
 #include "pad.h"
+#include "joy.h"
+#include "math_sub_decl.h"
 extern "C" void re4_log(const char* fmt, ...);
 static cEm* l360Second = 0;
 static cPlayer* l360Main = 0;
@@ -40,8 +43,29 @@ static void l360ReadPad2()
     k.on = 0;
     bool active = pad.err == 0 && !SpfFlagChk(pG, SPF_KEY);
     if (active) {
+        // Mesma conta que PadRead (pad.cpp) faz para o controle 1: gatilhos e direcoes do analogico viram bits.
+        u32 on = pad.on;
+        if (pad.triggerLeft > 30) on |= JOY_L;
+        if (pad.triggerRight > 30) on |= JOY_R;
+        {
+            float x = (float) pad.stickX, y = (float) pad.stickY;
+            float ang = -atan2f(x, y);
+            if (x * x + y * y > 30.0f * 30.0f) {
+                if (ang < 0.0f) {
+                    if (ang > -DEG(70.0f)) on |= JOY_SUP;
+                    if (ang < -DEG(110.0f)) on |= JOY_SDOWN;
+                    if (ang < -DEG(30.0f) && ang > -DEG(150.0f)) on |= JOY_SLEFT;
+                } else {
+                    if (ang < DEG(70.0f)) on |= JOY_SUP;
+                    if (ang > DEG(110.0f)) on |= JOY_SDOWN;
+                    if (ang > DEG(30.0f) && ang < DEG(150.0f)) on |= JOY_SRIGHT;
+                }
+            }
+        }
+        if (pad.substickX < -10) on |= JOY_SSLEFT; else if (pad.substickX > 10) on |= JOY_SSRIGHT;
+        if (pad.substickY < -10) on |= JOY_SSDOWN; else if (pad.substickY > 10) on |= JOY_SSUP;
         for (int i = 0; i < 64; ++i)
-            if (pad.on & Key_type_tbl[pSys->pad_type][i])
+            if (on & Key_type_tbl[pSys->pad_type][i])
                 k.on |= ((u64)1 << i);
     }
     const int pairs[][2] = {{0,1},{2,3},{24,25},{27,26},{35,34},{32,33},{14,15},{37,36}};
