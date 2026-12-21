@@ -19,6 +19,8 @@ HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GP
 #include <stdlib.h>
 #include <math.h>
 #include "pad.h"
+#include "sce_at.h"
+#include "act_btn.h"
 #include "joy.h"
 #include "math_sub_decl.h"
 extern "C" void re4_log(const char* fmt, ...);
@@ -191,6 +193,22 @@ static void l360CoopTick()
     e->setPos(mainPl->pos.x + 250.0f, mainPl->pos.y, mainPl->pos.z);
     re4_log("coop: segundo Leon criado (%p), Leon principal %p", (void*) e, (void*) mainPl);
 }
+
+// Coop: o segundo Leon tambem pega itens e usa o botao de acao (portas, itens, etc.).
+// Roda DEPOIS do move() dele, com pPL e Key trocados. So se o Leon 1 nao tem prompt ativo neste quadro
+// (o botao de acao e um so no jogo). mainAct = STA_PL_ACTION do Leon 1, restaurado no fim.
+void l360SecondActions(cEm* e, int mainAct)
+{
+    if (!ActBtn.isActive() && !SpfFlagChk(pG, SPF_SCE_AT) && !StaFlagChk(pG, STA_DIEDEMO)) {
+        sceAtCheck_main(e, 1);   // areas de cena/itens contra o segundo Leon (mesmo teste que o Leon 1 faz)
+        ActBtn.move();           // mostra o aviso e executa se o controle 2 apertou A
+    }
+    if (mainAct) {
+        StaFlagOn(pG, STA_PL_ACTION);
+    } else {
+        StaFlagOff(pG, STA_PL_ACTION);
+    }
+}
 '''
 
 text = em.read_text()
@@ -203,7 +221,7 @@ rules = [
     ("    dieCheck();\n    RouteCk();\n", "    l360CoopTick();\n    dieCheck();\n    RouteCk();\n"),
     ("        re4_quiet_shot_listen(pEm, 1);\n        pEm->move();\n",
      "        re4_quiet_shot_listen(pEm, 1);\n        if (pEm == l360Second) {\n            cPlayer* l360Sv = pPL;\n"
-     "            pPL = (cPlayer*) pEm;\n            l360ReadPad2();\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            pEm->move();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
+     "            pPL = (cPlayer*) pEm;\n            l360ReadPad2();\n            int l360MainAct = StaFlagChk(pG, STA_PL_ACTION) ? 1 : 0;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            pEm->move();\n            l360SecondActions(pEm, l360MainAct);\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
      "            pEm->move();\n        }\n"),
 ]
 for old, new in rules:
