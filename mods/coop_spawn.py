@@ -32,14 +32,15 @@ static int l360Respawn = 1;
 
 // Segundo controle: copia o mapeamento do jogo para um KEY independente.
 extern u32 Key_type_tbl[2][64];
-static KEY l360Key2 = {};
+KEY l360Key2 = {};
+int l360SubOwner = 0;   // 0 = controle 1 manda na maleta, 2 = controle 2
 // Snapshot from the host's second GameCube pad channel.
 struct L360PadSnapshot {
     unsigned int on;
     int err, stickX, stickY, substickX, substickY, triggerLeft, triggerRight;
 };
 extern "C" void re4_pad2_snapshot(L360PadSnapshot*);
-static void l360ReadPad2()
+void l360ReadPad2()
 {
     L360PadSnapshot pad = {};
     re4_pad2_snapshot(&pad);
@@ -197,16 +198,67 @@ static void l360CoopTick()
 // Coop: o segundo Leon tambem pega itens e usa o botao de acao (portas, itens, etc.).
 // Roda DEPOIS do move() dele, com pPL e Key trocados. So se o Leon 1 nao tem prompt ativo neste quadro
 // (o botao de acao e um so no jogo). mainAct = STA_PL_ACTION do Leon 1, restaurado no fim.
+static int l360PickWin = 0;     // quadros em que o controle 2 pode assumir a tela do item
+static int l360PickPaused = 0;  // a tela ja abriu (o jogo parou de mover os personagens)
+static int l360Idle = 0;        // quadros desde o ultimo move() do segundo Leon
 void l360SecondActions(cEm* e, int mainAct)
 {
+    l360Idle = 0;
     if (!ActBtn.isActive() && !SpfFlagChk(pG, SPF_SCE_AT) && !StaFlagChk(pG, STA_DIEDEMO)) {
         sceAtCheck_main(e, 1);   // areas de cena/itens contra o segundo Leon (mesmo teste que o Leon 1 faz)
         ActBtn.move();           // mostra o aviso e executa se o controle 2 apertou A
+        if (l360Joy2.trg & PAD_BUTTON_A) {
+            l360PickWin = 150;   // ~5 s: tempo da animacao ate a tela do item abrir
+        }
     }
     if (mainAct) {
         StaFlagOn(pG, STA_PL_ACTION);
     } else {
         StaFlagOff(pG, STA_PL_ACTION);
+    }
+}
+
+// Chamada por PadRead (pad.cpp) uma vez por quadro, depois que o Key do controle 1 foi montado.
+void l360PadHook()
+{
+    if (!l360Second) {
+        l360SubOwner = 0;
+        l360PickWin = l360PickPaused = 0;
+        return;
+    }
+    l360ReadPad2();
+    if (++l360Idle >= 2) {       // jogo parado numa tela (item, maleta, pausa...)
+        if (l360PickWin > 0) {
+            if (!l360PickPaused) {
+                re4_log("coop: tela aberta apos A do controle 2; ele pode confirmar");
+                l360PickPaused = 1;
+            }
+            if (!Key.on) {       // o controle 1 continua tendo prioridade
+                Key = l360Key2;
+                return;
+            }
+        }
+    } else if (l360PickPaused) {
+        l360PickWin = l360PickPaused = 0;
+    } else if (l360PickWin > 0) {
+        --l360PickWin;
+    }
+    if (l360SubOwner == 2) {
+        Key = l360Key2;   // maleta aberta pelo controle 2: ele navega
+    }
+}
+
+// Chamada por SubScreenCall (sscrn.cpp) quando a maleta/mapa pode abrir: se o controle 2 apertou Y/mapa e o 1 nao,
+// emprestamos o botao ao Key global neste quadro e o controle 2 vira dono da tela.
+void l360SubClaim()
+{
+    if (!l360Second || (Key.trg & 0x300000)) {
+        return;
+    }
+    if (l360Key2.trg & 0x300000) {
+        Key.trg |= (l360Key2.trg & 0x300000);
+        l360SubOwner = 2;
+        re4_log("coop: controle 2 abriu a maleta/mapa");
     }
 }
 '''
@@ -221,7 +273,7 @@ rules = [
     ("    dieCheck();\n    RouteCk();\n", "    l360CoopTick();\n    dieCheck();\n    RouteCk();\n"),
     ("        re4_quiet_shot_listen(pEm, 1);\n        pEm->move();\n",
      "        re4_quiet_shot_listen(pEm, 1);\n        if (pEm == l360Second) {\n            cPlayer* l360Sv = pPL;\n"
-     "            pPL = (cPlayer*) pEm;\n            l360ReadPad2();\n            int l360MainAct = StaFlagChk(pG, STA_PL_ACTION) ? 1 : 0;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            pEm->move();\n            l360SecondActions(pEm, l360MainAct);\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
+     "            pPL = (cPlayer*) pEm;\n            int l360MainAct = StaFlagChk(pG, STA_PL_ACTION) ? 1 : 0;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            pEm->move();\n            l360SecondActions(pEm, l360MainAct);\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
      "            pEm->move();\n        }\n"),
 ]
 for old, new in rules:
@@ -258,4 +310,31 @@ if wt.count(lm) != 1:
 wt = wt.replace(lm, "    if ((*l360AimJoy()).on & 0xF0000) {\n        m_LockTime = 0;")
 wep.write_text(wt)
 print("coop_spawn: mira do segundo Leon le o segundo controle")
+
+(tree / "src" / "game" / "l360_decl.h").write_text(
+    "// Jojo Engine (GPL-3.0-ou-posterior; modificacao do leon360/CubeEvil4)\n#pragma once\n"
+    "void l360PadHook();\nvoid l360SubClaim();\nextern int l360SubOwner;\n")
+
+
+def patch_file(name, rules):
+    path = tree / "src" / "game" / name
+    t = path.read_text()
+    ls = t.split("\n")
+    last = max(i for i, l in enumerate(ls) if l.startswith("#include"))
+    ls.insert(last + 1, '#include "l360_decl.h"')
+    t = "\n".join(ls)
+    for old, new in rules:
+        if t.count(old) != 1:
+            sys.exit(f"coop_spawn: {name}: trecho nao achado exatamente uma vez: {old!r} ({t.count(old)})")
+        t = t.replace(old, new)
+    path.write_text(t)
+
+
+patch_file("pad.cpp", [("    Pad_test();\n", "    l360PadHook();\n    Pad_test();\n")])
+patch_file("sscrn.cpp", [
+    ("    if (pPL->subScrCheck() == 1) {\n        wk->wait_cnt--;",
+     "    l360SubOwner = 0;\n    if (pPL->subScrCheck() == 1) {\n        wk->wait_cnt--;"),
+    ("        wk->wait_cnt = 0;\n        if (Key.trg & 0x100000) {", "        wk->wait_cnt = 0;\n        l360SubClaim();\n        if (Key.trg & 0x100000) {"),
+])
+print("coop_spawn: maleta/mapa podem ser abertas pelo controle 2")
 print("coop_spawn: segundo Leon ligado ao laco de personagens (RE4_COOP=1)")
