@@ -304,6 +304,48 @@ static void l360DpadTick()
     if (doSegundo) l360InvSwapOut();
 }
 
+// v32: experimento limitado aos escalares de arma durante o move de P2.
+// Nao isola o modulo, buffers, ponteiros ou HUD. Opt-in por RE4_COOP_WEP2=1.
+static int l360Wep2Enabled()
+{
+    const char* v = getenv("RE4_COOP_WEP2");
+    return v && v[0] == '1';
+}
+template<class T> static void l360SwapScalar(T& a, T& b)
+{
+    T tmp = a; a = b; b = tmp;
+}
+struct L360WepState {
+    int no, type, bullet;
+    bool ready;
+};
+static L360WepState l360Wep2 = {};
+static void l360Wep2Enter()
+{
+    if (!l360Wep2Enabled()) return;
+    if (!l360Wep2.ready) {
+        l360Wep2.no = pG->weapon_no;
+        l360Wep2.type = pG->weapon_type;
+        l360Wep2.bullet = pG->bullet_type;
+        l360Wep2.ready = true;
+    }
+    // Save P1 and install P2. Use explicit assignments because field widths vary.
+    int no = pG->weapon_no, type = pG->weapon_type, bullet = pG->bullet_type;
+    pG->weapon_no = l360Wep2.no;
+    pG->weapon_type = l360Wep2.type;
+    pG->bullet_type = l360Wep2.bullet;
+    l360Wep2.no = no; l360Wep2.type = type; l360Wep2.bullet = bullet;
+}
+static void l360Wep2Exit()
+{
+    if (!l360Wep2Enabled() || !l360Wep2.ready) return;
+    int no = pG->weapon_no, type = pG->weapon_type, bullet = pG->bullet_type;
+    pG->weapon_no = l360Wep2.no;
+    pG->weapon_type = l360Wep2.type;
+    pG->bullet_type = l360Wep2.bullet;
+    l360Wep2.no = no; l360Wep2.type = type; l360Wep2.bullet = bullet;
+}
+
 // Diagnostico v31: observa o estado global sem alterar a arma ou a maleta.
 static void l360TraceWeapon(int owner)
 {
@@ -494,7 +536,7 @@ rules = [
     ("    dieCheck();\n    RouteCk();\n", "    l360CoopTick();\n    dieCheck();\n    RouteCk();\n"),
     ("        re4_quiet_shot_listen(pEm, 1);\n        pEm->move();\n",
      "        re4_quiet_shot_listen(pEm, 1);\n        if (pEm == l360Second) {\n            cPlayer* l360Sv = pPL;\n"
-     "            pPL = (cPlayer*) pEm;\n            int l360MainAct = StaFlagChk(pG, STA_PL_ACTION) ? 1 : 0;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            l360InvSwapIn();\n            l360TraceWeapon(1);\n            pEm->move();\n            l360TraceWeapon(1);\n            l360SecondActions(pEm, l360MainAct);\n            l360InvSwapOut();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
+     "            pPL = (cPlayer*) pEm;\n            int l360MainAct = StaFlagChk(pG, STA_PL_ACTION) ? 1 : 0;\n            KEY l360SavedKey = Key;\n            Key = l360Key2;\n            l360InvSwapIn();\n            l360Wep2Enter();\n            l360TraceWeapon(1);\n            pEm->move();\n            l360TraceWeapon(1);\n            l360SecondActions(pEm, l360MainAct);\n            l360Wep2Exit();\n            l360InvSwapOut();\n            l360Key2 = Key;\n            Key = l360SavedKey;\n            pPL = l360Sv;\n        } else {\n"
      "            pEm->move();\n        }\n"),
 ]
 for old, new in rules:
