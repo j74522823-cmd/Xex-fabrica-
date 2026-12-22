@@ -240,6 +240,28 @@ void l360InvSubExit()
     l360InvSyncInactive();
 }
 
+// Quando o modulo da arma e trocado (carregado sobre o mesmo endereco), os objetos da arma do segundo
+// Leon passam a apontar para dados de outra arma ("MotionMoveCore(): Invalid parts 255" e crash).
+// O jogo so destroi os do Leon principal (weaponRelease); aqui destruimos os do segundo.
+static void l360SecondWepDrop()
+{
+    if (!l360Second) {
+        return;
+    }
+    cPlayer* s2 = (cPlayer*) l360Second;
+    if (!s2->Wep) {
+        return;
+    }
+    if (s2->Wep->m_pWep) {
+        ObjMgr.destroyNow((cObj*) s2->Wep->m_pWep);
+        s2->Wep->m_pWep = 0;
+    }
+    if (s2->Wep->m_pWepHand) {
+        ObjMgr.destroyNow((cObj*) s2->Wep->m_pWepHand);
+        s2->Wep->m_pWepHand = 0;
+    }
+}
+
 // Troca rapida de arma pelo D-pad (qualquer um dos dois controles).
 // cima = pistola, direita = shotgun, baixo = rifle, esquerda = metralhadora/magnum.
 // Equipa a proxima arma daquele tipo que esta na maleta (apertar de novo passa para a seguinte).
@@ -285,6 +307,7 @@ static void l360DpadEquip(int g)
     int no = WeaponId2WeaponNo(ItemMgr.weaponId());
     int type = WeaponId2WeaponType(ItemMgr.weaponId());
     re4_log("coop: D-pad %d: equipando arma id 0x%x (no %d tipo %d)", g, (unsigned) pick->id, no, type);
+    l360SecondWepDrop();   // antes do modulo novo ser carregado
     pPL->weaponRelease();
     pPL->weaponLoad(no, type);
     pG->bullet_type = pick->getBulletType();
@@ -296,7 +319,12 @@ static void l360DpadTick()
     if (!pPL || pG->pl_type == 1 || StaFlagChk(pG, STA_DIEDEMO) || SpfFlagChk(pG, SPF_SCE_AT) || ActBtn.isActive()) {
         return;
     }
-    unsigned t = (unsigned) (Key.trg | l360Key2.trg);
+    static int dp2 = -1;   // D-pad do controle 2 trocando arma: experimental, RE4_COOP_DPAD2=1
+    if (dp2 < 0) {
+        const char* v = getenv("RE4_COOP_DPAD2");
+        dp2 = (v && v[0] == '1');
+    }
+    unsigned t = (unsigned) (dp2 ? (Key.trg | l360Key2.trg) : Key.trg);
     int g = (t & JOY_UP) ? 0 : (t & JOY_RIGHT) ? 1 : (t & JOY_DOWN) ? 2 : (t & JOY_LEFT) ? 3 : -1;
     if (g < 0) {
         return;
@@ -395,7 +423,8 @@ static void l360CoopTick()
         if (WeaponInitFunc && (WeaponInitFunc != l360LastFn || pG->weapon_no != l360LastNo || pG->weapon_type != l360LastType)) {
             re4_log("coop: arma mudou (no %d tipo %d, antes %d/%d); segundo Leon refaz a tabela da arma", (int) pG->weapon_no,
                     (int) pG->weapon_type, l360LastNo, l360LastType);
-            if (l360LastFn && WeaponInitFunc != l360LastFn) {
+            if (l360LastFn) {   // qualquer troca de arma: a tabela de movimentos do Leon 2 fica velha
+                l360SecondWepDrop();
                 ((cPlayer*) l360Second)->weaponInit();
                 re4_log("coop: weaponInit do segundo Leon ok");
             }
