@@ -34,7 +34,7 @@ code = r"""
         }
     }
 """
-s = s.replace('#include <string.h>', '#include "em.h"\n#include "pl.h"\n#include <stdlib.h>\n#include <string.h>')
+s = s.replace('#include <string.h>', '#include "em.h"\n#include "player.h"\n#include <stdlib.h>\n#include <string.h>')
 s = s.replace(anchor, anchor + code)
 p.write_text(s)
 print("coop_camera: enquadramento compartilhado experimental")
