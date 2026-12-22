@@ -309,7 +309,7 @@ static void l360DpadTick()
 static int l360Wep2Enabled()
 {
     const char* v = getenv("RE4_COOP_WEP2");
-    return v && v[0] == '1';
+    return !(v && v[0] == '0');
 }
 template<class T> static void l360SwapScalar(T& a, T& b)
 {
@@ -317,6 +317,7 @@ template<class T> static void l360SwapScalar(T& a, T& b)
 }
 struct L360WepState {
     int no, type, bullet;
+    int power, speed, reload, blt;
     bool ready;
 };
 static L360WepState l360Wep2 = {};
@@ -327,6 +328,10 @@ static void l360Wep2Enter()
         l360Wep2.no = pG->weapon_no;
         l360Wep2.type = pG->weapon_type;
         l360Wep2.bullet = pG->bullet_type;
+        l360Wep2.power = pG->weapon_lv_power;
+        l360Wep2.speed = pG->weapon_lv_speed;
+        l360Wep2.reload = pG->weapon_lv_reload;
+        l360Wep2.blt = pG->weapon_lv_blt;
         l360Wep2.ready = true;
     }
     // Save P1 and install P2. Use explicit assignments because field widths vary.
@@ -334,6 +339,10 @@ static void l360Wep2Enter()
     pG->weapon_no = l360Wep2.no;
     pG->weapon_type = l360Wep2.type;
     pG->bullet_type = l360Wep2.bullet;
+        { int t = pG->weapon_lv_power; pG->weapon_lv_power = l360Wep2.power; l360Wep2.power = t; }
+        { int t = pG->weapon_lv_speed; pG->weapon_lv_speed = l360Wep2.speed; l360Wep2.speed = t; }
+        { int t = pG->weapon_lv_reload; pG->weapon_lv_reload = l360Wep2.reload; l360Wep2.reload = t; }
+        { int t = pG->weapon_lv_blt; pG->weapon_lv_blt = l360Wep2.blt; l360Wep2.blt = t; }
     l360Wep2.no = no; l360Wep2.type = type; l360Wep2.bullet = bullet;
 }
 static void l360Wep2Exit()
@@ -343,6 +352,10 @@ static void l360Wep2Exit()
     pG->weapon_no = l360Wep2.no;
     pG->weapon_type = l360Wep2.type;
     pG->bullet_type = l360Wep2.bullet;
+        { int t = pG->weapon_lv_power; pG->weapon_lv_power = l360Wep2.power; l360Wep2.power = t; }
+        { int t = pG->weapon_lv_speed; pG->weapon_lv_speed = l360Wep2.speed; l360Wep2.speed = t; }
+        { int t = pG->weapon_lv_reload; pG->weapon_lv_reload = l360Wep2.reload; l360Wep2.reload = t; }
+        { int t = pG->weapon_lv_blt; pG->weapon_lv_blt = l360Wep2.blt; l360Wep2.blt = t; }
     l360Wep2.no = no; l360Wep2.type = type; l360Wep2.bullet = bullet;
 }
 
@@ -373,7 +386,7 @@ static void l360CoopTick()
     if (!l360On) {
         return;
     }
-    l360DpadTick();
+    // D-pad de troca rapida desativado nesta versao de teste.
     if (pPL) l360TraceWeapon(0);
     if (pPL != l360Main) {  // sala nova: o grupo de personagens foi refeito
         l360Main = pPL;
