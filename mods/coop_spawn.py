@@ -26,6 +26,7 @@ HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GP
 #include "pl_wep.h"
 #include "item.h"
 #include "puzzle.h"
+#include "sscrn.h"
 #include <string.h>
 #include "act_btn.h"
 #include "sce_at.h"
@@ -347,12 +348,13 @@ static void l360GiveTick()
         if (ItemMgr.search(ids[i])) {
             continue;
         }
-        int ok = PutInCase(ids[i], 1, 0);
-        re4_log("coop: RE4_GIVE: arma 0x%x %s", (unsigned) ids[i], ok ? "colocada" : "sem espaco na maleta");
+        re4_log("coop: RE4_GIVE: colocando 0x%x...", (unsigned) ids[i]);
+        int ok = PutInCase(ids[i], 1, (s8) SubScreenWk.board_size);   // mesmo tamanho que o jogo usa ao pegar item
+        re4_log("coop: RE4_GIVE: arma 0x%x %s (maleta tamanho %d)", (unsigned) ids[i], ok ? "colocada" : "sem espaco na maleta", (int) SubScreenWk.board_size);
         u16 ammo = WeaponId2BulletId(ids[i], 0);
         if (ok && ammo != 0 && ammo != 0xFF && ammo != ids[i] && itemType(ammo) == 5) {
             int q = itemMaxNum(ammo) < 60 ? itemMaxNum(ammo) : 60;
-            PutInCase(ammo, (u16) q, 0);
+            PutInCase(ammo, (u16) q, (s8) SubScreenWk.board_size);
         }
     }
     state = 2;
