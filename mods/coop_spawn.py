@@ -45,6 +45,19 @@ void l360ReadPad2()
     L360PadSnapshot pad = {};
     re4_pad2_snapshot(&pad);
     if (pad.err == 0) {
+        // Zona morta extra (circular, antes do PADClamp) para o controle 2 que "anda sozinho" (drift).
+        // RE4_PAD2_DEADZONE=0..60 (padrao 20, na escala de -100..100 do analogico).
+        static int l360Dz = -1;
+        if (l360Dz < 0) {
+            const char* v = getenv("RE4_PAD2_DEADZONE");
+            l360Dz = v ? atoi(v) : 20;
+            if (l360Dz < 0) l360Dz = 0;
+            if (l360Dz > 60) l360Dz = 60;
+        }
+        if (pad.stickX * pad.stickX + pad.stickY * pad.stickY < l360Dz * l360Dz) pad.stickX = pad.stickY = 0;
+        if (pad.substickX * pad.substickX + pad.substickY * pad.substickY < l360Dz * l360Dz) pad.substickX = pad.substickY = 0;
+    }
+    if (pad.err == 0) {
         // Mesma "zona morta" do controle 1: o jogo passa o controle 1 por PADClamp (zona morta 15, limite 72/59,
         // octogono, gatilhos 30..180). O controle 2 vem cru do host, entao passamos por ele tambem.
         PADStatus st[4];
@@ -70,7 +83,7 @@ void l360ReadPad2()
     bool active = pad.err == 0 && !SpfFlagChk(pG, SPF_KEY);
     if (active) {
         // Mesma conta que PadRead (pad.cpp) faz para o controle 1: gatilhos e direcoes do analogico viram bits.
-        u32 on = pad.on;
+        u32 on = pad.on & ~(u32) JOY_Z;  // Z (RB/Back) liga e desliga o 2o Leon, nao vai para o jogo
         if (pad.triggerLeft > 0) on |= JOY_L;
         if (pad.triggerRight > 0) on |= JOY_R;
         {
@@ -121,7 +134,7 @@ void l360ReadPad2()
     {
         u32 jon = 0;
         if (active) {
-            jon = pad.on;
+            jon = pad.on & ~(u32) JOY_Z;
             if (pad.triggerLeft > 0) jon |= JOY_L;
             if (pad.triggerRight > 0) jon |= JOY_R;
             float jx = (float) pad.stickX, jy = (float) pad.stickY;
@@ -167,6 +180,39 @@ void l360ReadPad2()
 }
 
 // Chamada uma vez por quadro (cEmMgr::move). Cria o segundo Leon depois que o primeiro existe ha ~3 s.
+static int l360Off = 0;   // 1 = segundo Leon desligado pelo RB (some e nao nasce ate apertar de novo)
+static int l360RbOn = -1;
+
+static void l360RbToggle()
+{
+    if (l360RbOn < 0) {
+        const char* v = getenv("RE4_COOP_RB");
+        l360RbOn = !(v && v[0] == '0');
+    }
+    if (!l360RbOn) {
+        return;
+    }
+    static int lastZ = 0;
+    L360PadSnapshot pad = {};
+    re4_pad2_snapshot(&pad);
+    int z = (pad.err == 0) && (pad.on & JOY_Z);
+    int press = z && !lastZ;
+    lastZ = z;
+    if (!press || !pPL) {
+        return;
+    }
+    if (l360Second && l360Second->isAlive()) {
+        EmMgr.destroy(l360Second);
+        l360Second = 0;
+        l360Off = 1;
+        re4_log("coop: RB desligou o segundo Leon");
+    } else if (l360Off) {
+        l360Off = 0;
+        l360Wait = 0;
+        re4_log("coop: RB religou o segundo Leon (nasce em ~3 s)");
+    }
+}
+
 static void l360CoopTick()
 {
     if (l360On < 0) {
@@ -179,6 +225,7 @@ static void l360CoopTick()
     if (!l360On) {
         return;
     }
+    l360RbToggle();
     if (pPL != l360Main) {  // sala nova: o grupo de personagens foi refeito
         l360Main = pPL;
         l360Second = 0;
@@ -207,7 +254,7 @@ static void l360CoopTick()
             l360LastType = pG->weapon_type;
         }
     }
-    if (!pPL || l360Second) {
+    if (!pPL || l360Second || l360Off) {
         return;
     }
     {
