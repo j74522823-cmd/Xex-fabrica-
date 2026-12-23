@@ -21,6 +21,7 @@ HEADER = r'''// Jojo Engine: coop degrau 1 (modificacao do leon360/CubeEvil4; GP
 #include "pad.h"
 #include "joy.h"
 #include "math_sub_decl.h"
+#include <string.h>
 #include "pl_wep.h"
 extern "C" void re4_log(const char* fmt, ...);
 cEm* l360Second = 0;   // usado tambem por pl_wep.cpp (mira)
@@ -43,14 +44,35 @@ void l360ReadPad2()
 {
     L360PadSnapshot pad = {};
     re4_pad2_snapshot(&pad);
+    if (pad.err == 0) {
+        // Mesma "zona morta" do controle 1: o jogo passa o controle 1 por PADClamp (zona morta 15, limite 72/59,
+        // octogono, gatilhos 30..180). O controle 2 vem cru do host, entao passamos por ele tambem.
+        PADStatus st[4];
+        memset(st, 0, sizeof(st));
+        for (int i = 1; i < 4; ++i) st[i].err = PAD_ERR_NO_CONTROLLER;
+        st[0].err = PAD_ERR_NONE;
+        st[0].stickX = (s8) pad.stickX;
+        st[0].stickY = (s8) pad.stickY;
+        st[0].substickX = (s8) pad.substickX;
+        st[0].substickY = (s8) pad.substickY;
+        st[0].triggerLeft = (u8) pad.triggerLeft;
+        st[0].triggerRight = (u8) pad.triggerRight;
+        PADClamp(st);
+        pad.stickX = st[0].stickX;
+        pad.stickY = st[0].stickY;
+        pad.substickX = st[0].substickX;
+        pad.substickY = st[0].substickY;
+        pad.triggerLeft = st[0].triggerLeft;
+        pad.triggerRight = st[0].triggerRight;
+    }
     KEY& k = l360Key2;
     k.on = 0;
     bool active = pad.err == 0 && !SpfFlagChk(pG, SPF_KEY);
     if (active) {
         // Mesma conta que PadRead (pad.cpp) faz para o controle 1: gatilhos e direcoes do analogico viram bits.
         u32 on = pad.on;
-        if (pad.triggerLeft > 30) on |= JOY_L;
-        if (pad.triggerRight > 30) on |= JOY_R;
+        if (pad.triggerLeft > 0) on |= JOY_L;
+        if (pad.triggerRight > 0) on |= JOY_R;
         {
             float x = (float) pad.stickX, y = (float) pad.stickY;
             float ang = -atan2f(x, y);
@@ -100,8 +122,8 @@ void l360ReadPad2()
         u32 jon = 0;
         if (active) {
             jon = pad.on;
-            if (pad.triggerLeft > 30) jon |= JOY_L;
-            if (pad.triggerRight > 30) jon |= JOY_R;
+            if (pad.triggerLeft > 0) jon |= JOY_L;
+            if (pad.triggerRight > 0) jon |= JOY_R;
             float jx = (float) pad.stickX, jy = (float) pad.stickY;
             float jang = -atan2f(jx, jy);
             if (jx * jx + jy * jy > 30.0f * 30.0f) {
