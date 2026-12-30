@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.25)
+project(deadzone C)
+add_executable(deadzone main.c)
+set_target_properties(deadzone PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
+target_compile_options(deadzone PRIVATE -Wall -Wextra)
+xsdk_add_xex(deadzone)

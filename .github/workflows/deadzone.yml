@@ -1,0 +1,98 @@
+name: Zona morta RT (xsdk)
+
+# Compila deadzone/ e publica em Releases > "deadzone-xex". Nao mexe na release "ultimo-xex".
+
+on:
+  push:
+    branches: [deadzone-rt]
+    paths:
+      - 'deadzone/**'
+      - '.github/workflows/deadzone.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deadzone
+  cancel-in-progress: false
+
+env:
+  XSDK_SHA: 3960a1d12707157271f087d5e3598d69429fa9e0
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  xex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar o xsdk (versao fixa)
+        run: |
+          mkdir -p "$HOME/xsdk"
+          cd "$HOME/xsdk"
+          git init -q
+          git remote add origin https://github.com/xenosworks/xsdk.git
+          git fetch -q --depth 1 origin "$XSDK_SHA"
+          git checkout -q FETCH_HEAD
+          git rev-parse HEAD
+
+      - name: Instalar ferramentas do sistema
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev \
+            curl xz-utils patch python3 cmake ninja-build git
+
+      - name: Compilador (baixa o pronto ou constroi)
+        run: |
+          set -e
+          TC="$HOME/xsdk-gcc"
+          WANT=$(cat "$HOME/xsdk"/tools/toolchain/* | sha256sum | cut -c1-16)
+          have_ok() { [ -x "$TC/bin/powerpc-xsdk-elf-gcc" ] && [ "$(cat "$TC/.tchash" 2>/dev/null)" = "$WANT" ]; }
+          if gh release download toolchain-xsdk -p toolchain.tar.gz -D "$RUNNER_TEMP" 2>/dev/null; then
+            tar -C "$HOME" -xzf "$RUNNER_TEMP/toolchain.tar.gz"
+            rm -f "$RUNNER_TEMP/toolchain.tar.gz"
+          fi
+          if have_ok; then
+            echo "Compilador pronto reaproveitado."
+          else
+            echo "Construindo o compilador (demora; so na 1a vez)..."
+            rm -rf "$TC"
+            cd "$HOME/xsdk"
+            PREFIX="$TC" WORK="$HOME/xsdk-gcc-work" JOBS=$(nproc) bash tools/toolchain/build.sh
+            echo "$WANT" > "$TC/.tchash"
+            rm -rf "$HOME/xsdk-gcc-work"
+          fi
+          "$TC/bin/powerpc-xsdk-elf-gcc" --version | head -1
+
+      - name: Construir o glslang (para shaders)
+        run: |
+          set -e
+          git clone -q --depth 1 --branch xenon https://github.com/xenosworks/glslang-xenon.git "$HOME/glslang-xenon"
+          cd "$HOME/glslang-xenon" && python3 update_glslang_sources.py
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=ON \
+            -DSPIRV_SKIP_EXECUTABLES=ON -DGLSLANG_TESTS=OFF
+          cmake --build build
+          cp build/StandAlone/glslang "$HOME/xsdk-gcc/bin/"
+          "$HOME/xsdk-gcc/bin/glslang" --version | head -1
+
+      - name: Construir a biblioteca do xsdk
+        run: |
+          cd "$HOME/xsdk"
+          make -j"$(nproc)" TOOLCHAIN="$HOME/xsdk-gcc/bin/powerpc-xsdk-elf-" build/libxsdk.a build/host/libxsc.so
+          ls -la build/libxsdk.a
+
+      - name: Compilar
+        run: |
+          cmake -S deadzone -B build/obj -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$HOME/xsdk/cmake/xsdk.cmake" \
+            -DXSDK_TOOLCHAIN="$HOME/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/obj
+
+      - name: Publicar (Releases > deadzone-xex)
+        run: |
+          gh release delete deadzone-xex --cleanup-tag -y 2>/dev/null || true
+          gh release create deadzone-xex build/obj/deadzone.xex \
+            --target "$GITHUB_SHA" --title "deadzone-xex" --latest=false \
+            --notes "Testador de zona morta do RT. Baixe o deadzone.xex."

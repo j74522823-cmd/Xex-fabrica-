@@ -1,0 +1,74 @@
+// Testador de zona morta do RT (xsdk). So le o controle e desenha na tela.
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include "xsdk/gpu.h"
+#include "xsdk/kernel.h"
+#include "xsdk/present.h"
+#include "xsdk/text.h"
+
+// Ignora ate 'zona' e reescala o resto para 0..255
+static uint32_t filtra(uint32_t v, uint32_t zona)
+{
+	if (v <= zona)
+		return 0;
+	return (v - zona) * 255 / (255 - zona);
+}
+
+int main(void)
+{
+	uint32_t width = 0, height = 0;
+	if (!NT_SUCCESS(xsdk_gpu_open()))
+		return 1;
+	if (!NT_SUCCESS(xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &width, &height)))
+		return 1;
+	if (!NT_SUCCESS(xsdk_text_open()))
+		return 1;
+
+	uint32_t zona = 86, pico = 0, antes = 0;
+	for (;;) {
+		INPUT_STATE input = { 0 };
+		bool ligado = XamInputGetState(0, 0, &input) == ERROR_SUCCESS;
+		if (!ligado)
+			input = (INPUT_STATE){ 0 };
+
+		uint32_t agora = input.gamepad.buttons;
+		uint32_t novo = agora & ~antes; // apertados neste quadro
+		antes = agora;
+		if ((agora & INPUT_GAMEPAD_START) && (agora & INPUT_GAMEPAD_BACK))
+			break;
+		if ((novo & INPUT_GAMEPAD_DPAD_UP) && zona < 250)
+			zona++;
+		if ((novo & INPUT_GAMEPAD_DPAD_DOWN) && zona > 0)
+			zona--;
+		if (novo & INPUT_GAMEPAD_A)
+			pico = 0;
+
+		uint32_t rt = input.gamepad.right_trigger;
+		if (rt > pico)
+			pico = rt;
+
+		uint32_t address;
+		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
+			break;
+		xsdk_gpu_set_target(width, height);
+
+		char tela[256];
+		snprintf(tela, sizeof tela,
+			"RT cru:    %u\nFiltrado:  %u\nZona:      %u\nPico:      %u",
+			(unsigned)rt, (unsigned)filtra(rt, zona), (unsigned)zona, (unsigned)pico);
+		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
+		xsdk_text_draw(100, 400, 2, 0xFFAAAAAA,
+			"Cima/Baixo: muda a zona\nA: zera o pico\nSTART + BACK: sair");
+		if (!ligado)
+			xsdk_text_draw(100, 560, 2, 0xFFFF4040, "Ligue o controle 1");
+
+		// copia para a tela e limpa de preto para o proximo quadro
+		xsdk_gpu_resolve(address, width, height, 0xFF000000);
+		xsdk_present_end();
+	}
+	xsdk_text_close();
+	xsdk_present_close();
+	xsdk_gpu_close();
+	return 0;
+}
