@@ -37,7 +37,15 @@ static const char *trava(uint32_t zona)
 		!NT_SUCCESS(XexGetProcedureAddress(kernel, 0x199, &endereco)) || !endereco)
 		return "Nao achei XexLoadImage";
 	static char erro[80];
+	// O kernel so carrega plugin para thread "de sistema": tipo do processo (KTHREAD + 0x73) = 2
+	// durante a chamada (xsdk, tests/exfat_load.c). r13 + 0x100 = thread atual.
+	uint32_t pcr;
+	__asm__ volatile("mr %0, 13" : "=r"(pcr));
+	volatile uint8_t *tipo = (volatile uint8_t *)(uintptr_t)(*(volatile uint32_t *)(uintptr_t)(pcr + 0x100) + 0x73);
+	uint8_t tipo_antes = *tipo;
+	*tipo = 2;
 	NTSTATUS st = ((CarregaModulo)endereco)("game:\\dzplugin.xex", 8, 0, &plugin);
+	*tipo = tipo_antes;
 	if (!NT_SUCCESS(st) || !travado()) {
 		snprintf(erro, sizeof erro, "Falhou ao carregar dzplugin.xex: %08X", (unsigned)st);
 		return erro;
