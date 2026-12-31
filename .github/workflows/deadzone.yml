@@ -90,9 +90,17 @@ jobs:
             -DXSDK_TOOLCHAIN="$HOME/xsdk-gcc" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/obj
 
+      - name: Compilar o plugin
+        run: |
+          P="$HOME/xsdk-gcc/bin/powerpc-xsdk-elf-"
+          "${P}gcc" -mcpu=cell -Wa,-mregnames -c deadzone/plugin/dz.s -o build/dz.o
+          "${P}ld" -T deadzone/plugin/dz.ld build/dz.o -o build/dz.elf
+          "${P}objdump" -d build/dz.elf
+          python3 -B deadzone/plugin/dll2xex.py "$HOME/xsdk/tools" build/dz.elf build/dzplugin.xex
+
       - name: Publicar (Releases > deadzone-xex)
         run: |
           gh release delete deadzone-xex --cleanup-tag -y 2>/dev/null || true
-          gh release create deadzone-xex build/obj/deadzone.xex \
+          gh release create deadzone-xex build/obj/deadzone.xex build/dzplugin.xex \
             --target "$GITHUB_SHA" --title "deadzone-xex" --latest=false \
-            --notes "Testador de zona morta do RT. Baixe o deadzone.xex."
+            --notes "Testador de zona morta do RT. Baixe deadzone.xex e dzplugin.xex para a mesma pasta."

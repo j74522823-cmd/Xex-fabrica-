@@ -15,6 +15,38 @@ static uint32_t filtra(uint32_t v, uint32_t zona)
 	return (v - zona) * 255 / (255 - zona);
 }
 
+// O plugin (plugin/dz.s) fica em endereco fixo: zona em 91D82000 e a marca "DZ01" depois
+#define ZONA_PLUGIN ((volatile uint32_t *)0x91D82000u)
+#define FUNCAO_CONTROLE ((const volatile uint32_t *)0x816F14E8u)
+
+typedef NTSTATUS (*CarregaModulo)(const char *, uint32_t, uint32_t, HANDLE *);
+
+static bool travado(void)
+{
+	// primeira instrucao trocada por "lis r11,0x91D8" = nosso gancho
+	return XboxKrnlVersion->build == 17559 && FUNCAO_CONTROLE[0] == 0x3D6091D8u && ZONA_PLUGIN[1] == 0x445A3031u;
+}
+
+static const char *trava(uint32_t zona)
+{
+	if (XboxKrnlVersion->build != 17559 || FUNCAO_CONTROLE[0] != 0x7D8802A6u)
+		return "Nao travei: kernel diferente ou outro plugin ja usa o controle";
+	HANDLE kernel = 0, plugin = 0;
+	void *endereco = 0;
+	if (XexGetModuleHandle("xboxkrnl.exe", &kernel) != ERROR_SUCCESS ||
+		!NT_SUCCESS(XexGetProcedureAddress(kernel, 0x199, &endereco)) || !endereco)
+		return "Nao achei XexLoadImage";
+	static char erro[80];
+	NTSTATUS st = ((CarregaModulo)endereco)("game:\\dzplugin.xex", 8, 0, &plugin);
+	if (!NT_SUCCESS(st) || !travado()) {
+		snprintf(erro, sizeof erro, "Falhou ao carregar dzplugin.xex: %08X", (unsigned)st);
+		return erro;
+	}
+	if (ZONA_PLUGIN[0] != zona)
+		*ZONA_PLUGIN = zona;
+	return "Travado! Pode sair e abrir o jogo";
+}
+
 int main(void)
 {
 	uint32_t width = 0, height = 0;
@@ -25,24 +57,14 @@ int main(void)
 	if (!NT_SUCCESS(xsdk_text_open()))
 		return 1;
 
-	// So leitura: acha XamInputGetState dentro do xam.xex e copia as 4 primeiras instrucoes
-	HANDLE xam = 0;
-	void *funcao = 0;
-	uint32_t w[4] = { 0 };
-	if (XexGetModuleHandle("xam.xex", &xam) == ERROR_SUCCESS &&
-		NT_SUCCESS(XexGetProcedureAddress(xam, 0x191, &funcao)) && funcao) {
-		const volatile uint32_t *p = funcao;
-		for (int i = 0; i < 4; i++)
-			w[i] = p[i];
-	}
-	char info[160];
-	snprintf(info, sizeof info, "Kernel %u.%u.%u.%u  Funcao %08X\n%08X %08X %08X %08X",
-		XboxKrnlVersion->major, XboxKrnlVersion->minor, XboxKrnlVersion->build, XboxKrnlVersion->qfe,
-		(unsigned)(uintptr_t)funcao, (unsigned)w[0], (unsigned)w[1], (unsigned)w[2], (unsigned)w[3]);
-
 	uint32_t zona = 86, pico = 0, antes = 0;
 	uint32_t oscilou = 0, furou = 0;
 	bool mexendo = false, passando = false;
+	const char *aviso = "X: travar a zona nos jogos";
+	if (travado()) {
+		zona = ZONA_PLUGIN[0];
+		aviso = "Ja esta travado";
+	}
 	for (;;) {
 		INPUT_STATE input = { 0 };
 		bool ligado = XamInputGetState(0, 0, &input) == ERROR_SUCCESS;
@@ -61,6 +83,15 @@ int main(void)
 		if (novo & INPUT_GAMEPAD_A)
 			pico = oscilou = furou = 0;
 
+		if ((novo & INPUT_GAMEPAD_X) && !travado()) {
+			aviso = trava(zona);
+			pico = oscilou = furou = 0;
+		}
+		bool preso = travado();
+		if (preso && ZONA_PLUGIN[0] != zona)
+			*ZONA_PLUGIN = zona; // Cima/Baixo ajusta mesmo depois de travado
+
+		// travado, o RT que chega aqui ja vem filtrado pelo plugin
 		uint32_t rt = input.gamepad.right_trigger;
 		if (rt > pico)
 			pico = rt;
@@ -73,9 +104,9 @@ int main(void)
 			mexendo = false;
 		}
 		// conta quando passa da zona (chegaria no jogo)
-		if (rt > zona && !passando)
+		if (rt > (preso ? 0 : zona) && !passando)
 			furou++;
-		passando = rt > zona;
+		passando = rt > (preso ? 0 : zona);
 
 		uint32_t address;
 		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
@@ -84,15 +115,16 @@ int main(void)
 
 		char tela[256];
 		snprintf(tela, sizeof tela,
-			"RT cru:    %u\nFiltrado:  %u\nZona:      %u\nPico:      %u\nOscilou:   %u\nFurou:     %u",
-			(unsigned)rt, (unsigned)filtra(rt, zona), (unsigned)zona, (unsigned)pico,
+			"%s%u\nFiltrado:  %u\nZona:      %u\nPico:      %u\nOscilou:   %u\nFurou:     %u",
+			preso ? "RT jogo:   " : "RT cru:    ",
+			(unsigned)rt, (unsigned)(preso ? rt : filtra(rt, zona)), (unsigned)zona, (unsigned)pico,
 			(unsigned)oscilou, (unsigned)furou);
 		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
 		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA,
 			"Cima/Baixo: muda a zona\nA: zera pico e contadores\nSTART + BACK: sair");
-		xsdk_text_draw(100, 640, 2, 0xFF40FF40, info);
+		xsdk_text_draw(100, 600, 2, 0xFF40FF40, aviso);
 		if (!ligado)
-			xsdk_text_draw(100, 590, 2, 0xFFFF4040, "Ligue o controle 1");
+			xsdk_text_draw(100, 30, 2, 0xFFFF4040, "Ligue o controle 1");
 
 		// copia para a tela e limpa de preto para o proximo quadro
 		xsdk_gpu_resolve(address, width, height, 0xFF000000);
