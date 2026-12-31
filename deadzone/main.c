@@ -41,6 +41,8 @@ int main(void)
 		(unsigned)(uintptr_t)funcao, (unsigned)w[0], (unsigned)w[1], (unsigned)w[2], (unsigned)w[3]);
 
 	uint32_t zona = 86, pico = 0, antes = 0;
+	uint32_t oscilou = 0, furou = 0;
+	bool mexendo = false, passando = false;
 	for (;;) {
 		INPUT_STATE input = { 0 };
 		bool ligado = XamInputGetState(0, 0, &input) == ERROR_SUCCESS;
@@ -57,11 +59,23 @@ int main(void)
 		if ((novo & INPUT_GAMEPAD_DPAD_DOWN) && zona > 0)
 			zona--;
 		if (novo & INPUT_GAMEPAD_A)
-			pico = 0;
+			pico = oscilou = furou = 0;
 
 		uint32_t rt = input.gamepad.right_trigger;
 		if (rt > pico)
 			pico = rt;
+
+		// conta uma oscilacao quando o RT sai do repouso; volta a contar depois que baixar
+		if (!mexendo && rt > 10) {
+			mexendo = true;
+			oscilou++;
+		} else if (mexendo && rt <= 5) {
+			mexendo = false;
+		}
+		// conta quando passa da zona (chegaria no jogo)
+		if (rt > zona && !passando)
+			furou++;
+		passando = rt > zona;
 
 		uint32_t address;
 		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
@@ -70,14 +84,15 @@ int main(void)
 
 		char tela[256];
 		snprintf(tela, sizeof tela,
-			"RT cru:    %u\nFiltrado:  %u\nZona:      %u\nPico:      %u",
-			(unsigned)rt, (unsigned)filtra(rt, zona), (unsigned)zona, (unsigned)pico);
+			"RT cru:    %u\nFiltrado:  %u\nZona:      %u\nPico:      %u\nOscilou:   %u\nFurou:     %u",
+			(unsigned)rt, (unsigned)filtra(rt, zona), (unsigned)zona, (unsigned)pico,
+			(unsigned)oscilou, (unsigned)furou);
 		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
-		xsdk_text_draw(100, 400, 2, 0xFFAAAAAA,
-			"Cima/Baixo: muda a zona\nA: zera o pico\nSTART + BACK: sair");
-		xsdk_text_draw(100, 610, 2, 0xFF40FF40, info);
+		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA,
+			"Cima/Baixo: muda a zona\nA: zera pico e contadores\nSTART + BACK: sair");
+		xsdk_text_draw(100, 640, 2, 0xFF40FF40, info);
 		if (!ligado)
-			xsdk_text_draw(100, 560, 2, 0xFFFF4040, "Ligue o controle 1");
+			xsdk_text_draw(100, 590, 2, 0xFFFF4040, "Ligue o controle 1");
 
 		// copia para a tela e limpa de preto para o proximo quadro
 		xsdk_gpu_resolve(address, width, height, 0xFF000000);
