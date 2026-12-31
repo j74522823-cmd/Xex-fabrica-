@@ -25,6 +25,21 @@ int main(void)
 	if (!NT_SUCCESS(xsdk_text_open()))
 		return 1;
 
+	// So leitura: acha XamInputGetState dentro do xam.xex e copia as 4 primeiras instrucoes
+	HANDLE xam = 0;
+	void *funcao = 0;
+	uint32_t w[4] = { 0 };
+	if (XexGetModuleHandle("xam.xex", &xam) == ERROR_SUCCESS &&
+		NT_SUCCESS(XexGetProcedureAddress(xam, 0x191, &funcao)) && funcao) {
+		const volatile uint32_t *p = funcao;
+		for (int i = 0; i < 4; i++)
+			w[i] = p[i];
+	}
+	char info[160];
+	snprintf(info, sizeof info, "Kernel %u.%u.%u.%u  Funcao %08X\n%08X %08X %08X %08X",
+		XboxKrnlVersion->major, XboxKrnlVersion->minor, XboxKrnlVersion->build, XboxKrnlVersion->qfe,
+		(unsigned)(uintptr_t)funcao, (unsigned)w[0], (unsigned)w[1], (unsigned)w[2], (unsigned)w[3]);
+
 	uint32_t zona = 86, pico = 0, antes = 0;
 	for (;;) {
 		INPUT_STATE input = { 0 };
@@ -60,6 +75,7 @@ int main(void)
 		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
 		xsdk_text_draw(100, 400, 2, 0xFFAAAAAA,
 			"Cima/Baixo: muda a zona\nA: zera o pico\nSTART + BACK: sair");
+		xsdk_text_draw(100, 610, 2, 0xFF40FF40, info);
 		if (!ligado)
 			xsdk_text_draw(100, 560, 2, 0xFFFF4040, "Ligue o controle 1");
 
