@@ -1,4 +1,4 @@
-# Plugin "RB atira no lugar do RT" para o kernel 2.0.17559.0.
+# Plugin "RT bloqueado com LT, RB atira" para o kernel 2.0.17559.0.
 # Tudo em assembly, sem usar registradores que o jogo precisa manter.
 # XamInputGetState (816F14E8) passa a chamar "gancho".
 
@@ -73,11 +73,20 @@ gancho:
 	lwz %r5,96(%r1)
 	cmpwi %r5,0
 	beq fim
-	# o RT do controle e ignorado; o RB vira o RT
+	# RB sempre atira; RT so vale com o LT solto e acima de 87
 	lhz %r6,4(%r5)		# botoes
+	lbz %r7,6(%r5)		# LT
+	lbz %r4,7(%r5)		# RT
+	andi. %r8,%r6,0x0200	# RB apertado?
+	bne cheio
+	cmplwi %r7,30		# LT apertado: RT bloqueado
+	bgt zerar
+	cmplwi %r4,87
+	bgt cheio
+zerar:
 	li %r4,0
-	andi. %r7,%r6,0x0200	# RB apertado?
-	beq guardar
+	b guardar
+cheio:
 	li %r4,255
 guardar:
 	rlwinm %r6,%r6,0,23,21	# tira o RB, o jogo so ve o RT
@@ -105,4 +114,4 @@ original:
 
 	.section .data,"aw"
 	.long 0
-	.long 0x445A3034	# "DZ04"
+	.long 0x445A3035	# "DZ05"

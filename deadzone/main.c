@@ -1,4 +1,4 @@
-// RB atira no lugar do RT com defeito (xsdk). Testa e trava o plugin.
+// RT bloqueado com o LT apertado; RB atira (xsdk). Testa e trava o plugin.
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,7 +7,7 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 
-// O plugin (plugin/dz.s) fica em endereco fixo; a marca "DZ04" esta em 91D82004
+// O plugin (plugin/dz.s) fica em endereco fixo; a marca "DZ05" esta em 91D82004
 #define MARCA_PLUGIN ((volatile uint32_t *)0x91D82004u)
 #define FUNCAO_CONTROLE ((const volatile uint32_t *)0x816F14E8u)
 
@@ -16,7 +16,7 @@ typedef NTSTATUS (*CarregaModulo)(const char *, uint32_t, uint32_t, HANDLE *);
 static bool travado(void)
 {
 	// primeira instrucao trocada por "lis r11,0x91D8" = nosso gancho
-	return XboxKrnlVersion->build == 17559 && FUNCAO_CONTROLE[0] == 0x3D6091D8u && *MARCA_PLUGIN == 0x445A3034u;
+	return XboxKrnlVersion->build == 17559 && FUNCAO_CONTROLE[0] == 0x3D6091D8u && *MARCA_PLUGIN == 0x445A3035u;
 }
 
 static const char *trava(void)
@@ -73,7 +73,8 @@ int main(void)
 		// travado, o RT e o RB que chegam aqui ja vem trocados pelo plugin
 		bool preso = travado();
 		unsigned rt = input.gamepad.right_trigger;
-		unsigned jogo = preso ? rt : (agora & 0x0200u) ? 255 : 0;
+		unsigned lt = input.gamepad.left_trigger;
+		unsigned jogo = preso ? rt : ((agora & 0x0200u) || (lt <= 30 && rt > 87)) ? 255 : 0;
 
 		uint32_t address;
 		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
@@ -82,9 +83,9 @@ int main(void)
 
 		char tela[256];
 		snprintf(tela, sizeof tela, "%s\nLT:      %u\nTiro:    %u",
-			preso ? "TRAVADO" : "SEM TRAVAR", (unsigned)input.gamepad.left_trigger, jogo);
+			preso ? "TRAVADO" : "SEM TRAVAR", lt, jogo);
 		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
-		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA, "RB: atirar\nSTART + BACK: sair");
+		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA, "RB: atirar sempre\nRT: so com o LT solto\nSTART + BACK: sair");
 		xsdk_text_draw(100, 600, 2, 0xFF40FF40, aviso);
 		if (!ligado)
 			xsdk_text_draw(100, 30, 2, 0xFFFF4040, "Ligue o controle 1");
