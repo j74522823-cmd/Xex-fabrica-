@@ -1,4 +1,4 @@
-# Plugin de zona morta do RT para o kernel 2.0.17559.0.
+# Plugin "RB atira no lugar do RT" para o kernel 2.0.17559.0.
 # Tudo em assembly, sem usar registradores que o jogo precisa manter.
 # XamInputGetState (816F14E8) passa a chamar "gancho".
 
@@ -73,18 +73,15 @@ gancho:
 	lwz %r5,96(%r1)
 	cmpwi %r5,0
 	beq fim
-	lbz %r4,7(%r5)		# RT
-	lis %r6,zona@ha
-	lwz %r6,zona@l(%r6)
-	cmplwi %r6,250
-	bgt fim
-	cmplw %r4,%r6
-	ble zerar
-	li %r4,255		# passou da zona: aperto total
-	b guardar
-zerar:
+	# o RT do controle e ignorado; o RB vira o RT
+	lhz %r6,4(%r5)		# botoes
 	li %r4,0
+	andi. %r7,%r6,0x0200	# RB apertado?
+	beq guardar
+	li %r4,255
 guardar:
+	rlwinm %r6,%r6,0,23,21	# tira o RB, o jogo so ve o RT
+	sth %r6,4(%r5)
 	stb %r4,7(%r5)
 fim:
 	addi %r1,%r1,112
@@ -107,7 +104,5 @@ original:
 	bctr
 
 	.section .data,"aw"
-	.globl zona
-zona:
-	.long 86
-	.long 0x445A3033	# "DZ03"
+	.long 0
+	.long 0x445A3034	# "DZ04"

@@ -1,4 +1,4 @@
-// Testador de zona morta do RT (xsdk). So le o controle e desenha na tela.
+// RB atira no lugar do RT com defeito (xsdk). Testa e trava o plugin.
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,14 +7,8 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 
-// Tudo ou nada: ate 'zona' vira 0, acima vira 255
-static uint32_t filtra(uint32_t v, uint32_t zona)
-{
-	return v > zona ? 255 : 0;
-}
-
-// O plugin (plugin/dz.s) fica em endereco fixo: zona em 91D82000 e depois a marca "DZ03"
-#define ZONA_PLUGIN ((volatile uint32_t *)0x91D82000u)
+// O plugin (plugin/dz.s) fica em endereco fixo; a marca "DZ04" esta em 91D82004
+#define MARCA_PLUGIN ((volatile uint32_t *)0x91D82004u)
 #define FUNCAO_CONTROLE ((const volatile uint32_t *)0x816F14E8u)
 
 typedef NTSTATUS (*CarregaModulo)(const char *, uint32_t, uint32_t, HANDLE *);
@@ -22,10 +16,10 @@ typedef NTSTATUS (*CarregaModulo)(const char *, uint32_t, uint32_t, HANDLE *);
 static bool travado(void)
 {
 	// primeira instrucao trocada por "lis r11,0x91D8" = nosso gancho
-	return XboxKrnlVersion->build == 17559 && FUNCAO_CONTROLE[0] == 0x3D6091D8u && ZONA_PLUGIN[1] == 0x445A3033u;
+	return XboxKrnlVersion->build == 17559 && FUNCAO_CONTROLE[0] == 0x3D6091D8u && *MARCA_PLUGIN == 0x445A3034u;
 }
 
-static const char *trava(uint32_t zona)
+static const char *trava(void)
 {
 	if (XboxKrnlVersion->build != 17559 || FUNCAO_CONTROLE[0] != 0x7D8802A6u)
 		return "Nao travei: kernel diferente ou outro plugin ja usa o controle";
@@ -48,8 +42,6 @@ static const char *trava(uint32_t zona)
 		snprintf(erro, sizeof erro, "Falhou ao carregar dzplugin.xex: %08X", (unsigned)st);
 		return erro;
 	}
-	if (ZONA_PLUGIN[0] != zona)
-		*ZONA_PLUGIN = zona;
 	return "Travado! Pode sair e abrir o jogo";
 }
 
@@ -63,14 +55,8 @@ int main(void)
 	if (!NT_SUCCESS(xsdk_text_open()))
 		return 1;
 
-	uint32_t zona = 86, pico = 0, pico_lt = 0, antes = 0;
-	uint32_t oscilou = 0, furou = 0;
-	bool mexendo = false, passando = false;
-	const char *aviso = "X: travar a zona nos jogos";
-	if (travado()) {
-		zona = ZONA_PLUGIN[0];
-		aviso = "Ja esta travado";
-	}
+	uint32_t antes = 0;
+	const char *aviso = travado() ? "Ja esta travado" : "X: travar para os jogos";
 	for (;;) {
 		INPUT_STATE input = { 0 };
 		bool ligado = XamInputGetState(0, 0, &input) == ERROR_SUCCESS;
@@ -82,41 +68,38 @@ int main(void)
 		antes = agora;
 		if ((agora & INPUT_GAMEPAD_START) && (agora & INPUT_GAMEPAD_BACK))
 			break;
-		if ((novo & INPUT_GAMEPAD_DPAD_UP) && zona < 250)
-			zona++;
-		if ((novo & INPUT_GAMEPAD_DPAD_DOWN) && zona > 0)
-			zona--;
-		if (novo & INPUT_GAMEPAD_A)
-			pico = pico_lt = oscilou = furou = 0;
-
-		if ((novo & INPUT_GAMEPAD_X) && !travado()) {
-			aviso = trava(zona);
-			pico = pico_lt = oscilou = furou = 0;
-		}
+		if ((novo & INPUT_GAMEPAD_X) && !travado())
+			aviso = trava();
+		// travado, o RT e o RB que chegam aqui ja vem trocados pelo plugin
 		bool preso = travado();
-		if (preso && ZONA_PLUGIN[0] != zona)
-			*ZONA_PLUGIN = zona; // Cima/Baixo ajusta mesmo depois de travado
+		unsigned rt = input.gamepad.right_trigger;
+		unsigned jogo = preso ? rt : (agora & 0x0200u) ? 255 : 0;
 
-		// travado, o RT que chega aqui ja vem filtrado pelo plugin
-		uint32_t rt = input.gamepad.right_trigger;
-		if (rt > pico)
-			pico = rt;
-		// maior RT enquanto o LT esta no fundo (mede o RT que o LT puxa junto)
-		uint32_t lt = input.gamepad.left_trigger;
-		if (lt > 200 && rt > pico_lt)
-			pico_lt = rt;
+		uint32_t address;
+		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
+			break;
+		xsdk_gpu_set_target(width, height);
 
-		// conta uma oscilacao quando o RT sai do repouso; volta a contar depois que baixar
-		if (!mexendo && rt > 10) {
-			mexendo = true;
-			oscilou++;
-		} else if (mexendo && rt <= 5) {
-			mexendo = false;
-		}
-		// conta quando passa da zona (chegaria no jogo)
-		if (rt > (preso ? 0 : zona) && !passando)
-			furou++;
-		passando = rt > (preso ? 0 : zona);
+		char tela[256];
+		snprintf(tela, sizeof tela, "%s\nLT:      %u\nTiro:    %u",
+			preso ? "TRAVADO" : "SEM TRAVAR", (unsigned)input.gamepad.left_trigger, jogo);
+		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
+		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA, "RB: atirar\nSTART + BACK: sair");
+		xsdk_text_draw(100, 600, 2, 0xFF40FF40, aviso);
+		if (!ligado)
+			input = (INPUT_STATE){ 0 };
+
+		uint32_t agora = input.gamepad.buttons;
+		uint32_t novo = agora & ~antes; // apertados neste quadro
+		antes = agora;
+		if ((agora & INPUT_GAMEPAD_START) && (agora & INPUT_GAMEPAD_BACK))
+			break;
+		if ((novo & INPUT_GAMEPAD_X) && !travado())
+			aviso = trava();
+		// travado, o RT e o RB que chegam aqui ja vem trocados pelo plugin
+		bool preso = travado();
+		unsigned rt = input.gamepad.right_trigger;
+		unsigned jogo = preso ? rt : (agora & 0x0200u) ? 255 : 0;
 
 		uint32_t address;
 		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
