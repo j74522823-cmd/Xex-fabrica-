@@ -87,36 +87,6 @@ int main(void)
 		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA, "RB: atirar\nSTART + BACK: sair");
 		xsdk_text_draw(100, 600, 2, 0xFF40FF40, aviso);
 		if (!ligado)
-			input = (INPUT_STATE){ 0 };
-
-		uint32_t agora = input.gamepad.buttons;
-		uint32_t novo = agora & ~antes; // apertados neste quadro
-		antes = agora;
-		if ((agora & INPUT_GAMEPAD_START) && (agora & INPUT_GAMEPAD_BACK))
-			break;
-		if ((novo & INPUT_GAMEPAD_X) && !travado())
-			aviso = trava();
-		// travado, o RT e o RB que chegam aqui ja vem trocados pelo plugin
-		bool preso = travado();
-		unsigned rt = input.gamepad.right_trigger;
-		unsigned jogo = preso ? rt : (agora & 0x0200u) ? 255 : 0;
-
-		uint32_t address;
-		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
-			break;
-		xsdk_gpu_set_target(width, height);
-
-		char tela[256];
-		snprintf(tela, sizeof tela,
-			"%s%u\nFiltrado:  %u\nZona:      %u\nLT:        %u\nPico:      %u\nPico c/LT: %u\nOscilou:   %u\nFurou:     %u",
-			preso ? "RT jogo:   " : "RT cru:    ",
-			(unsigned)rt, (unsigned)(preso ? rt : filtra(rt, zona)), (unsigned)zona, (unsigned)lt, (unsigned)pico, (unsigned)pico_lt,
-			(unsigned)oscilou, (unsigned)furou);
-		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
-		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA,
-			"Cima/Baixo: muda a zona\nA: zera pico e contadores\nSTART + BACK: sair");
-		xsdk_text_draw(100, 600, 2, 0xFF40FF40, aviso);
-		if (!ligado)
 			xsdk_text_draw(100, 30, 2, 0xFFFF4040, "Ligue o controle 1");
 
 		// copia para a tela e limpa de preto para o proximo quadro
