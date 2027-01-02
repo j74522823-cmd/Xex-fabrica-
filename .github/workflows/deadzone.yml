@@ -1,10 +1,10 @@
 name: Zona morta RT (xsdk)
 
-# Compila deadzone/ e publica em Releases > "deadzone-xex". Nao mexe na release "ultimo-xex".
+# Compila deadzone/ e publica em Releases > "deadzone-antiga". Nao mexe na release "ultimo-xex".
 
 on:
   push:
-    branches: [deadzone-rt]
+    branches: [deadzone-antiga]
     paths:
       - 'deadzone/**'
       - '.github/workflows/deadzone.yml'
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: deadzone
+  group: deadzone-antiga
   cancel-in-progress: false
 
 env:
@@ -98,9 +98,9 @@ jobs:
           "${P}objdump" -d build/dz.elf
           python3 -B deadzone/plugin/dll2xex.py "$HOME/xsdk/tools" build/dz.elf build/dzplugin.xex
 
-      - name: Publicar (Releases > deadzone-xex)
+      - name: Publicar (Releases > deadzone-antiga)
         run: |
-          gh release delete deadzone-xex --cleanup-tag -y 2>/dev/null || true
-          gh release create deadzone-xex build/obj/deadzone.xex build/dzplugin.xex \
-            --target "$GITHUB_SHA" --title "deadzone-xex" --latest=false \
+          gh release delete deadzone-antiga --cleanup-tag -y 2>/dev/null || true
+          gh release create deadzone-antiga build/obj/deadzone.xex build/dzplugin.xex \
+            --target "$GITHUB_SHA" --title "deadzone-antiga" --latest=false \
             --notes "Testador de zona morta do RT. Baixe deadzone.xex e dzplugin.xex para a mesma pasta."
