@@ -80,17 +80,7 @@ gancho:
 	bgt fim
 	cmplw %r4,%r6
 	ble zerar
-	lis %r7,fundo@ha
-	lwz %r7,fundo@l(%r7)
-	cmplw %r4,%r7
-	bge cheio
-	subf %r4,%r6,%r4	# (v - zona) * 255 / (fundo - zona)
-	mulli %r4,%r4,255
-	subf %r6,%r6,%r7
-	divwu %r4,%r4,%r6
-	b guardar
-cheio:
-	li %r4,255
+	li %r4,255		# passou da zona: aperto total
 	b guardar
 zerar:
 	li %r4,0
@@ -119,8 +109,5 @@ original:
 	.section .data,"aw"
 	.globl zona
 zona:
-	.long 82
-	.long 0x445A3032	# "DZ02"
-	.globl fundo
-fundo:
-	.long 180
+	.long 86
+	.long 0x445A3033	# "DZ03"

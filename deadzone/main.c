@@ -7,19 +7,14 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 
-// Ignora ate 'zona'; de 'zona' ate 'fundo' vira 0..255
-static uint32_t filtra(uint32_t v, uint32_t zona, uint32_t fundo)
+// Tudo ou nada: ate 'zona' vira 0, acima vira 255
+static uint32_t filtra(uint32_t v, uint32_t zona)
 {
-	if (v <= zona)
-		return 0;
-	if (v >= fundo)
-		return 255;
-	return (v - zona) * 255 / (fundo - zona);
+	return v > zona ? 255 : 0;
 }
 
-// O plugin (plugin/dz.s) fica em endereco fixo: zona em 91D82000 a marca "DZ02" e o fundo depois
+// O plugin (plugin/dz.s) fica em endereco fixo: zona em 91D82000 e depois a marca "DZ03"
 #define ZONA_PLUGIN ((volatile uint32_t *)0x91D82000u)
-#define FUNDO_PLUGIN ((volatile uint32_t *)0x91D82008u)
 #define FUNCAO_CONTROLE ((const volatile uint32_t *)0x816F14E8u)
 
 typedef NTSTATUS (*CarregaModulo)(const char *, uint32_t, uint32_t, HANDLE *);
@@ -27,10 +22,10 @@ typedef NTSTATUS (*CarregaModulo)(const char *, uint32_t, uint32_t, HANDLE *);
 static bool travado(void)
 {
 	// primeira instrucao trocada por "lis r11,0x91D8" = nosso gancho
-	return XboxKrnlVersion->build == 17559 && FUNCAO_CONTROLE[0] == 0x3D6091D8u && ZONA_PLUGIN[1] == 0x445A3032u;
+	return XboxKrnlVersion->build == 17559 && FUNCAO_CONTROLE[0] == 0x3D6091D8u && ZONA_PLUGIN[1] == 0x445A3033u;
 }
 
-static const char *trava(uint32_t zona, uint32_t fundo)
+static const char *trava(uint32_t zona)
 {
 	if (XboxKrnlVersion->build != 17559 || FUNCAO_CONTROLE[0] != 0x7D8802A6u)
 		return "Nao travei: kernel diferente ou outro plugin ja usa o controle";
@@ -55,7 +50,6 @@ static const char *trava(uint32_t zona, uint32_t fundo)
 	}
 	if (ZONA_PLUGIN[0] != zona)
 		*ZONA_PLUGIN = zona;
-	*FUNDO_PLUGIN = fundo;
 	return "Travado! Pode sair e abrir o jogo";
 }
 
@@ -69,14 +63,12 @@ int main(void)
 	if (!NT_SUCCESS(xsdk_text_open()))
 		return 1;
 
-	uint32_t fundo = 180;
-	uint32_t zona = 82, pico = 0, antes = 0;
+	uint32_t zona = 86, pico = 0, pico_lt = 0, antes = 0;
 	uint32_t oscilou = 0, furou = 0;
 	bool mexendo = false, passando = false;
 	const char *aviso = "X: travar a zona nos jogos";
 	if (travado()) {
 		zona = ZONA_PLUGIN[0];
-		fundo = FUNDO_PLUGIN[0];
 		aviso = "Ja esta travado";
 	}
 	for (;;) {
@@ -94,29 +86,25 @@ int main(void)
 			zona++;
 		if ((novo & INPUT_GAMEPAD_DPAD_DOWN) && zona > 0)
 			zona--;
-		if ((novo & INPUT_GAMEPAD_DPAD_RIGHT) && fundo < 255)
-			fundo = fundo + 5 > 255 ? 255 : fundo + 5;
-		if ((novo & INPUT_GAMEPAD_DPAD_LEFT) && fundo >= 5)
-			fundo -= 5;
-		if (fundo < zona + 10)
-			fundo = zona + 10 > 255 ? 255 : zona + 10;
 		if (novo & INPUT_GAMEPAD_A)
-			pico = oscilou = furou = 0;
+			pico = pico_lt = oscilou = furou = 0;
 
 		if ((novo & INPUT_GAMEPAD_X) && !travado()) {
-			aviso = trava(zona, fundo);
-			pico = oscilou = furou = 0;
+			aviso = trava(zona);
+			pico = pico_lt = oscilou = furou = 0;
 		}
 		bool preso = travado();
 		if (preso && ZONA_PLUGIN[0] != zona)
 			*ZONA_PLUGIN = zona; // Cima/Baixo ajusta mesmo depois de travado
-		if (preso && FUNDO_PLUGIN[0] != fundo)
-			*FUNDO_PLUGIN = fundo;
 
 		// travado, o RT que chega aqui ja vem filtrado pelo plugin
 		uint32_t rt = input.gamepad.right_trigger;
 		if (rt > pico)
 			pico = rt;
+		// maior RT enquanto o LT esta no fundo (mede o RT que o LT puxa junto)
+		uint32_t lt = input.gamepad.left_trigger;
+		if (lt > 200 && rt > pico_lt)
+			pico_lt = rt;
 
 		// conta uma oscilacao quando o RT sai do repouso; volta a contar depois que baixar
 		if (!mexendo && rt > 10) {
@@ -137,13 +125,13 @@ int main(void)
 
 		char tela[256];
 		snprintf(tela, sizeof tela,
-			"%s%u\nFiltrado:  %u\nZona:      %u\nFundo:     %u\nPico:      %u\nOscilou:   %u\nFurou:     %u",
+			"%s%u\nFiltrado:  %u\nZona:      %u\nLT:        %u\nPico:      %u\nPico c/LT: %u\nOscilou:   %u\nFurou:     %u",
 			preso ? "RT jogo:   " : "RT cru:    ",
-			(unsigned)rt, (unsigned)(preso ? rt : filtra(rt, zona, fundo)), (unsigned)zona, (unsigned)fundo, (unsigned)pico,
+			(unsigned)rt, (unsigned)(preso ? rt : filtra(rt, zona)), (unsigned)zona, (unsigned)lt, (unsigned)pico, (unsigned)pico_lt,
 			(unsigned)oscilou, (unsigned)furou);
 		xsdk_text_draw(100, 80, 3, 0xFFFFFFFF, tela);
 		xsdk_text_draw(100, 460, 2, 0xFFAAAAAA,
-			"Cima/Baixo: muda a zona\nEsq/Dir: muda o fundo\nA: zera pico e contadores\nSTART + BACK: sair");
+			"Cima/Baixo: muda a zona\nA: zera pico e contadores\nSTART + BACK: sair");
 		xsdk_text_draw(100, 600, 2, 0xFF40FF40, aviso);
 		if (!ligado)
 			xsdk_text_draw(100, 30, 2, 0xFFFF4040, "Ligue o controle 1");
